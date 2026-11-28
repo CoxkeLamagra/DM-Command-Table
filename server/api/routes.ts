@@ -20,6 +20,21 @@ export const apiRoutes = createRouteTable([
   route("POST", "templates", "user", campaigns.saveTemplate),
   route("DELETE", "templates/:id", "user", campaigns.deleteTemplate),
 
+  // Local 5etools copy used by the bestiary import (read-only)
+  route("GET", "bestiary-catalogue", "user", bestiary.localCatalogue),
+  route(
+    "GET",
+    "bestiary-catalogue/search",
+    "user",
+    bestiary.searchLocalCatalogueRoute,
+  ),
+  route(
+    "GET",
+    "bestiary-catalogue/image",
+    "user",
+    bestiary.localCatalogueImage,
+  ),
+
   // Campaigns
   route("GET", "campaigns", "user", campaigns.listCampaigns),
   route("POST", "campaigns", "user", campaigns.createCampaign),

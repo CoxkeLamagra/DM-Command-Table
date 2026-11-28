@@ -88,9 +88,8 @@ If HP or AC is not set, the combat tracker uses `10` when that player is added t
 - Open a monster's full stat block and edit every field.
 - Open and edit monsters directly from the searchable list.
 - Delete individual monsters.
-- Open the import window to connect automatically to the remote catalogue, search by name or source, preview and select multiple monsters for import.
-- Open a local 5etools-compatible JSON catalogue (up to 10 MiB and 10,000 entries).
-- Search the loaded catalogue by name or source and compare source, CR, type, HP, and AC before importing. Files are read in the browser; only selected records are sent to this server.
+- Choose the import source at the top of the import window: **Local 5etools copy** (default, the 5etools data stored on the server) or **dnd5e.lamagra.link**. If the server has no local copy, or a search finds nothing in it, results come from dnd5e.lamagra.link instead.
+- Search by name or source and compare source, CR, type, HP, and AC before importing. Preview and select multiple monsters for import.
 - Search the campaign Bestiary with typeahead filtering across monster names, types, CR, sources, abilities, spells, and notes.
 - Select and import multiple monsters in one operation.
 - Detect an existing monster with the same name and source, then choose whether to replace it or discard that individual import.
@@ -148,7 +147,7 @@ Combat’s **At 0 HP** setting can skip everyone (the default), keep Player turn
 
 DM Command Table uses a local-server model with no external database service:
 
-1. Campaign and account actions use the self-hosted application. Opening Import monsters also contacts the fixed remote catalogue directly from the browser.
+1. Campaign and account actions use the self-hosted application. Import monsters searches the server's local 5etools copy; the browser contacts the fixed remote catalogue only when dnd5e.lamagra.link is chosen or the local copy has no match.
 2. The application stores normalized campaign data in server-local SQLite.
 3. SQLite runs in WAL mode with foreign-key checks and a five-second busy timeout.
 4. The interface detects connectivity loss and never silently overwrites unsaved editor contents.

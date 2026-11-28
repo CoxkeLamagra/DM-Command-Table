@@ -106,9 +106,22 @@ docker compose -p dmct-offline -f compose.yaml -f compose.local.yaml logs --tail
 
 For LAN connectivity, check host bind address, proxy and firewall. For HTTPS login, check proxy trust, forwarded scheme and cookie settings. Validate image build, startup, storage and restore on a disposable Docker host before deployment; source/browser tests alone do not establish container acceptance.
 
-## Optional online monster imports
+## Monster imports from a local 5etools copy
 
-Local JSON imports and normal application use remain offline. To search the online Bestiary, the user's browser must reach `https://dnd5e.lamagra.link`. Choose **Bestiary → Import monsters**; the catalogue connects automatically and shows **Catalogue connected** when ready; no server service, token or updater configuration is required. The downloaded monsters are saved as local campaign records. Keep local-file imports available when the remote catalogue is unreachable.
+**Bestiary → Import monsters** searches a copy of the 5etools data on the server by default (`/opt/5etools-src` inside the container), and falls back to `https://dnd5e.lamagra.link` from the browser when the copy is missing or has no match. To use a local copy, clone it on the host and mount it read-only, for example in a `compose.override.yaml`:
+
+```bash
+git clone --depth 1 https://github.com/5etools-mirror-3/5etools-src.git /opt/5etools-src
+```
+
+```yaml
+services:
+  dm-command-table:
+    volumes:
+      - /opt/5etools-src:/opt/5etools-src:ro
+```
+
+Set `DM_COMMAND_TABLE_5ETOOLS_PATH` to mount it elsewhere. `git pull` on the host updates the data without a restart. Token images are read from its `img/` folder when present, otherwise from dnd5e.lamagra.link.
 
 ## v12 upgrades
 

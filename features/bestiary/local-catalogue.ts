@@ -121,6 +121,17 @@ export function parseCatalogue(text: string): FiveEToolsMonster[] {
   ];
 }
 
+/** Valid monster records from an already-decoded list; invalid entries are skipped. */
+export function parseCatalogueEntries(values: unknown[]): FiveEToolsMonster[] {
+  const valid = values.flatMap((value) => {
+    const result = monster.safeParse(value);
+    return result.success ? [result.data] : [];
+  });
+  return [
+    ...new Map(valid.map((item) => [catalogueIdentity(item), item])).values(),
+  ];
+}
+
 export function searchCatalogue(
   query: string,
   catalogue: FiveEToolsMonster[],

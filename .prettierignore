@@ -10,3 +10,4 @@ next-env.d.ts
 pnpm-lock.yaml
 vendor/
 components/ui/
+tests/fixtures/5etools-src/data/bestiary/bestiary-broken.json

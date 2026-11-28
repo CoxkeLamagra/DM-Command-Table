@@ -200,6 +200,10 @@ async function seedTemplate(file: string): Promise<Seed> {
 // Path templates: C campaign, P player, M monster, S session, E encounter,
 // B story beat, T template, U editor user, X missing id.
 const paths = [
+  "bestiary-catalogue",
+  "bestiary-catalogue/search",
+  "bestiary-catalogue/image",
+  "bestiary-catalogue/extra/x",
   "templates",
   "templates/T",
   "templates/T/extra",

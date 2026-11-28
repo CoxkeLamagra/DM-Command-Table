@@ -456,9 +456,17 @@ Missing Node, inaccessible runtime files, incorrect storage permissions and prox
 
 Source/unit/browser/package checks and deployment simulations do not establish systemd/Nginx update lifecycle acceptance. Validate installation, successful update, failed health rollback and recovery on a disposable Debian LXC before using the updater on live data.
 
-## Optional online monster imports
+## Monster imports from a local 5etools copy
 
-Local JSON imports and normal application use remain offline. To search the online Bestiary, the user's browser must reach `https://dnd5e.lamagra.link`. Choose **Bestiary → Import monsters**; the catalogue connects automatically and shows **Catalogue connected** when ready; no server service, token or updater configuration is required. The downloaded monsters are saved as local campaign records. Keep local-file imports available when the remote catalogue is unreachable.
+**Bestiary → Import monsters** searches a copy of the 5etools data stored on the server by default, so the browser does not contact another site. Clone it once as root:
+
+```bash
+git clone --depth 1 https://github.com/5etools-mirror-3/5etools-src.git /opt/5etools-src
+```
+
+The service reads `/opt/5etools-src/data/bestiary/*.json` (read-only; the files must be readable by the `dmct` account, which a normal root clone is). Set `DM_COMMAND_TABLE_5ETOOLS_PATH` in `/etc/dm-command-table.env` to use another folder. Run `git -C /opt/5etools-src pull` to update it; the import picks up the new data on its next search without a restart. Monster tokens are read from `/opt/5etools-src/img/` when that folder exists (the token images live in a separate 5etools image repository); otherwise they are downloaded from dnd5e.lamagra.link.
+
+The window's **Import source** switch offers **Local 5etools copy** (default) and **dnd5e.lamagra.link**. When the local copy is missing, or a search has no local match, the search falls back to `https://dnd5e.lamagra.link` from the browser. Imported monsters are saved as local campaign records.
 
 ## Existing installations upgrading to v12
 

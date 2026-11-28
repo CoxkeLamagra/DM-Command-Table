@@ -1,6 +1,11 @@
 import { parseInput } from "../http/validation.ts";
 import { z } from "zod";
 import { createBestiaryRepository } from "../bestiary/bestiary-repository.ts";
+import {
+  localCatalogueStatus,
+  readLocalCatalogueImage,
+  searchLocalCatalogue,
+} from "../bestiary/fiveetools-source.ts";
 import { apiJson, jsonBody } from "../http/http.ts";
 import { monsterSchema } from "../http/schemas.ts";
 import { revisionedMonster } from "./route-schemas.ts";
@@ -105,4 +110,31 @@ export function deleteMonster({
     params.id,
   );
   return apiJson({ deleted: true });
+}
+
+/** Whether the server has a local 5etools copy, and how many monsters it indexes. */
+export async function localCatalogue() {
+  return apiJson(await localCatalogueStatus());
+}
+
+/** `?q=` search of the local 5etools copy: `{ available, monster: raw5etoolsRecord[] }`. */
+export async function searchLocalCatalogueRoute({ url }: RouteInput) {
+  return apiJson(await searchLocalCatalogue(url.searchParams.get("q") ?? ""));
+}
+
+/** `?path=` image below the local copy's `img/` folder; 404 when it is absent. */
+export async function localCatalogueImage({ url }: RouteInput) {
+  const image = await readLocalCatalogueImage(
+    url.searchParams.get("path") ?? "",
+  );
+  if (!image)
+    return apiJson({ error: "Image not found in the local catalogue." }, 404);
+  return new Response(new Uint8Array(image.bytes), {
+    headers: {
+      "content-type": image.type,
+      "cache-control": "private, max-age=3600",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; sandbox",
+    },
+  });
 }

@@ -71,6 +71,7 @@ test("remote catalogue connects automatically and imports searchable monster pre
   await expect(
     dialog.getByRole("button", { name: "Connect to remote catalogue" }),
   ).toHaveCount(0);
+  await dialog.getByRole("radio", { name: "dnd5e.lamagra.link" }).check();
   await expect(
     dialog.getByText("Catalogue connected · 1 monsters indexed"),
   ).toBeVisible();
