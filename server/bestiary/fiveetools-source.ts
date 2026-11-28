@@ -126,20 +126,23 @@ async function buildIndex(root: string, stamp: number): Promise<Index> {
   };
 }
 
-/** The current index, rebuilt when `data/bestiary/index.json` changes (for example after `git pull`). */
+/** The current index, rebuilt when `data/bestiary` changes (for example after `git pull`). */
 async function currentIndex(root = fiveEToolsRoot()): Promise<Index | null> {
+  // The folder's mtime changes when files are added, removed or replaced
+  // (git writes a new file for each change), so an update that leaves
+  // index.json alone still clears cached monster files.
   let stamp: number;
   try {
-    stamp = (
-      await stat(
-        path.join(
-          /* turbopackIgnore: true */ root,
-          "data",
-          "bestiary",
-          "index.json",
-        ),
-      )
-    ).mtimeMs;
+    const folder = path.join(
+      /* turbopackIgnore: true */ root,
+      "data",
+      "bestiary",
+    );
+    const [indexFile, directory] = await Promise.all([
+      stat(path.join(/* turbopackIgnore: true */ folder, "index.json")),
+      stat(folder),
+    ]);
+    stamp = Math.max(indexFile.mtimeMs, directory.mtimeMs);
   } catch {
     return null;
   }

@@ -1,9 +1,15 @@
 import { createConnection } from "node:net";
-import type { UpdateState } from "../../domain/updates.ts";
-import { requestUpdateService } from "./update-client.ts";
+import type {
+  CatalogueUpdateState,
+  UpdateState,
+} from "../../domain/updates.ts";
+import {
+  requestUpdateService,
+  type UpdateServiceAction,
+} from "./update-client.ts";
 
 export function updateRequest(
-  action: "status" | "start",
+  action: UpdateServiceAction,
   actor?: string,
 ): Promise<UpdateState> {
   return requestUpdateService(
@@ -11,4 +17,21 @@ export function updateRequest(
     action,
     actor,
   );
+}
+
+/** The 5etools part of a broker answer. Brokers installed before 12.5 omit it. */
+export function catalogueState(state: UpdateState): CatalogueUpdateState {
+  return {
+    available: state.available,
+    supported: Boolean(state.catalogue),
+    job: state.catalogue?.job ?? null,
+  };
+}
+
+/** Starts a 5etools check or update; an older broker rejects the action. */
+export async function catalogueRequest(
+  action: "status" | "catalogue-check" | "catalogue-update",
+  actor?: string,
+): Promise<CatalogueUpdateState> {
+  return catalogueState(await updateRequest(action, actor));
 }

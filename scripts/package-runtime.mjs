@@ -35,6 +35,7 @@ try {
     "install-gui-updater",
     "build-update.mjs",
     "update-broker.mjs",
+    "update-5etools.mjs",
     "update-dm-command-table",
     "dm-command-table-updater.service",
   ])
