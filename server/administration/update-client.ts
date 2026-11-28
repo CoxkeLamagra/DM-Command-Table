@@ -2,11 +2,14 @@ import type { Socket } from "node:net";
 import { StringDecoder } from "node:string_decoder";
 import type { UpdateState } from "../../domain/updates.ts";
 
+export type UpdateServiceAction =
+  "status" | "start" | "catalogue-check" | "catalogue-update";
+
 // One newline-delimited response. The deadline includes connect and receive time;
 // packet activity must not extend a status request indefinitely.
 export function requestUpdateService(
   socket: Socket,
-  action: "status" | "start",
+  action: UpdateServiceAction,
   actor?: string,
   timeoutMs = 5000,
 ): Promise<UpdateState> {
@@ -29,7 +32,7 @@ export function requestUpdateService(
     }
     socket.on("connect", () =>
       socket.write(
-        JSON.stringify(action === "start" ? { action, actor } : { action }) +
+        JSON.stringify(action === "status" ? { action } : { action, actor }) +
           "\n",
       ),
     );

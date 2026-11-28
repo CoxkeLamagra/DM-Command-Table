@@ -55,6 +55,57 @@ test("update endpoints require administrator access and reject unapproved comman
   ).toBe(403);
 });
 
+test("5etools update endpoints require administrator access and accept only fixed actions", async ({
+  request,
+}) => {
+  expect((await request.get("/api/admin/catalogue-updates")).status()).toBe(
+    403,
+  );
+  await request.post("/api/auth", {
+    data: {
+      action: "login",
+      username: "browser-batch1",
+      password: "browser-test-pass",
+    },
+  });
+  expect(
+    (
+      await request.post("/api/admin/catalogue-updates", {
+        data: { action: "check" },
+      })
+    ).status(),
+  ).toBe(403);
+  await request.post("/api/auth", {
+    data: {
+      action: "login",
+      username: "browser-updates",
+      password: "browser-test-pass",
+    },
+  });
+  const state = await request.get("/api/admin/catalogue-updates");
+  expect(state.status()).toBe(200);
+  expect(await state.json()).toEqual({
+    available: false,
+    supported: false,
+    job: null,
+  });
+  for (const data of [
+    { action: "pull" },
+    { action: "update", path: "/etc" },
+    { action: "check", remote: "https://attacker.invalid/x.git" },
+  ])
+    expect(
+      (await request.post("/api/admin/catalogue-updates", { data })).status(),
+    ).toBe(400);
+  expect(
+    (
+      await request.post("/api/admin/catalogue-updates", {
+        data: { action: "check" },
+      })
+    ).status(),
+  ).toBe(503);
+});
+
 test("administrator sections preserve drafts, support keyboard/mobile navigation and keep update controls", async ({
   page,
 }) => {
@@ -76,6 +127,18 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
       exact: false,
     }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "5etools bestiary and tokens" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Check for updates", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", {
+      name: "Update bestiary and tokens",
+      exact: true,
+    }),
+  ).toBeDisabled();
   const sections = page.getByRole("tablist", {
     name: "Administration sections",
   });
@@ -223,4 +286,104 @@ test("update panel shows progress, reconnects and retains completion logs", asyn
   await expect(
     panel.getByRole("button", { name: "Reload application" }),
   ).toBeVisible();
+});
+
+test("5etools panel checks, updates and shows each checkout's result", async ({
+  page,
+}) => {
+  const repository = (id: string, status: string, extra = {}) => ({
+    id,
+    status,
+    path: id === "bestiary" ? "/opt/5etools-src" : "/opt/5etools-img",
+    branch: "main",
+    local: "a".repeat(40),
+    localDate: "2026-11-01T10:00:00Z",
+    remote: "b".repeat(40),
+    previous: null,
+    version: id === "bestiary" ? "2.15.0" : null,
+    shallow: true,
+    message: null,
+    ...extra,
+  });
+  let job: Record<string, unknown> | null = null;
+  const posted: unknown[] = [];
+  await page.route("**/api/admin/catalogue-updates", async (route) => {
+    if (route.request().method() === "POST") {
+      const { action } = route.request().postDataJSON();
+      posted.push(action);
+      job = {
+        id: action,
+        mode: action,
+        status: "running",
+        actor: "admin",
+        startedAt: Date.now(),
+        finishedAt: null,
+        exitCode: null,
+        log: "",
+        repositories: [],
+        checkedAt: null,
+        checked: (job?.checked as unknown[]) ?? [],
+      };
+    } else if (job?.status === "running") {
+      const updating = job.mode === "update";
+      const checked = updating
+        ? [
+            repository("bestiary", "updated", {
+              local: "b".repeat(40),
+              previous: "a".repeat(40),
+            }),
+            repository("tokens", "current"),
+          ]
+        : [
+            repository("bestiary", "available"),
+            repository("tokens", "current"),
+          ];
+      job = {
+        ...job,
+        status: "succeeded",
+        finishedAt: Date.now(),
+        exitCode: 0,
+        log: updating
+          ? "Bestiary data: updated.\n"
+          : "Bestiary data: update available.\n",
+        repositories: checked,
+        checked,
+        checkedAt: Date.now(),
+      };
+    }
+    await route.fulfill({ json: { available: true, supported: true, job } });
+  });
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto("/");
+  await page.getByLabel("Username", { exact: true }).fill("browser-updates");
+  await page.getByLabel("Password", { exact: true }).fill("browser-test-pass");
+  await page.locator('form button[type="submit"]').click();
+  await page
+    .getByRole("button", { name: "Administration", exact: true })
+    .click();
+  const panel = page.getByRole("region", {
+    name: "5etools bestiary and tokens",
+  });
+  const update = panel.getByRole("button", {
+    name: "Update bestiary and tokens",
+    exact: true,
+  });
+  await expect(update).toBeDisabled();
+  await panel
+    .getByRole("button", { name: "Check for updates", exact: true })
+    .click();
+  await expect(
+    panel.getByText("Update available", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText("Version 2.15.0", { exact: false }),
+  ).toBeVisible();
+  await expect(update).toBeEnabled();
+  await update.click();
+  await expect(panel.getByText("Updated", { exact: true })).toBeVisible();
+  await expect(
+    panel.getByText("was aaaaaaaaaa", { exact: false }),
+  ).toBeVisible();
+  await expect(update).toBeDisabled();
+  expect(posted).toEqual(["check", "update"]);
 });

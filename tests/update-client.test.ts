@@ -115,3 +115,17 @@ test("missing updater service remains unavailable for status and an error for st
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("5etools status reports an older broker as unsupported", async () => {
+  const { catalogueState } =
+    await import("../server/administration/updates.ts");
+  assert.deepEqual(catalogueState({ available: true, job: null }), {
+    available: true,
+    supported: false,
+    job: null,
+  });
+  assert.deepEqual(
+    catalogueState({ available: true, job: null, catalogue: { job: null } }),
+    { available: true, supported: true, job: null },
+  );
+});

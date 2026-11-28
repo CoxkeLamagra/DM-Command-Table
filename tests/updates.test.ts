@@ -133,6 +133,7 @@ test("broker socket serves bounded local requests", async (context) => {
       available: true,
       target: "latest",
       job: null,
+      catalogue: { job: null },
     });
   } finally {
     if (broker.server.listening)

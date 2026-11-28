@@ -468,6 +468,30 @@ The service reads `/opt/5etools-src/data/bestiary/*.json` (read-only; the files 
 
 The window's **Import source** switch offers **Local 5etools copy** (default) and **dnd5e.lamagra.link**. When the local copy is missing, or a search has no local match, the search falls back to `https://dnd5e.lamagra.link` from the browser. Imported monsters are saved as local campaign records.
 
+To keep the tokens up to date from Administration as well, make `img/` its own Git checkout: a sparse, shallow clone of the 5etools image repository that holds only `bestiary/tokens`, linked into the data folder. As root:
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/5etools-mirror-3/5etools-img.git /opt/5etools-img
+git -C /opt/5etools-img sparse-checkout set bestiary/tokens
+ln -s /opt/5etools-img /opt/5etools-src/img
+```
+
+If `/opt/5etools-src/img` already holds plain token files, move it aside first (`mv /opt/5etools-src/img /opt/5etools-src/img.old`), run the commands above, check that tokens still show in Import monsters, then delete `img.old`.
+
+### Updating the 5etools copy from Administration
+
+**Administration → Update Application → 5etools bestiary and tokens** checks both checkouts against GitHub and pulls new data without a restart. **Check for updates** asks the remote for its latest commit (`git ls-remote`) and downloads nothing. **Update bestiary and tokens** is enabled when a check found something new; it fetches the upstream branch and moves each checkout to it. Each checkout shows its folder, installed commit and date, the 5etools version for the data, and the result. The application keeps running and uses the new data from the next search.
+
+The work runs in the root update broker, so the application account still cannot write to the 5etools folders and the browser only chooses between the two fixed actions. The broker reads `DM_COMMAND_TABLE_5ETOOLS_PATH` from `/etc/dm-command-table.env` and runs Git as the owner of each checkout with hooks disabled. It:
+
+- updates the data folder when it is a Git checkout, and `img/` (following the link) when that is a separate Git checkout. Plain files, a missing folder or a checkout that is not on a branch with an upstream are reported in the panel and left alone;
+- refuses to update a checkout with local changes to tracked files, or one whose branch has local commits;
+- needs 1 GiB free on the disk holding each checkout before it fetches (set `Environment=DMCT_5ETOOLS_MIN_FREE_MB=<MiB>` with `systemctl edit dm-command-table-updater.service` to change this);
+- keeps shallow clones shallow: it fetches only the newest commit and removes the previous version's objects afterwards, so repeated updates do not fill the disk. A sparse checkout stays sparse;
+- makes the updated `data/bestiary` and `bestiary` token folders readable for `dmct` if Git left anything unreadable.
+
+The job log is kept in `/var/lib/dm-command-table-updater/catalogue.json` and shown under **5etools log**. A job stops after 30 minutes. Hosts that installed the updater before v12.5.0 must run `bash /opt/dm-command-table/current/deploy/debian-13/install-gui-updater` once as root after updating; until then the panel says the update service is too old.
+
 ## Existing installations upgrading to v12
 
 v11 root helpers select only v11 tags. Follow [Upgrading to v12](upgrading-to-v12.md) to install the v12 helpers once, then use Administration → Update Application. The v12 installer is for fresh containers and must not overwrite existing application storage. v12.3 preserves supported v11/v12 data and current workflows while automatically applying schema migrations up to 4 on first start after the update. Retain the pre-update database backup with the old runtime for rollback; older runtimes cannot use the migrated database. The new helper selects stable v12 tags and excludes v13/prereleases by default.

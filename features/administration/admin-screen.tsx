@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { UpdatePanel } from "./update-panel";
+import { CatalogueUpdatePanel } from "./catalogue-update-panel";
 import { Plus, Save, Shield, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -138,6 +139,7 @@ export function AdminScreen({ current }: { current: User }) {
           className="data-[state=inactive]:hidden"
         >
           <UpdatePanel />
+          <CatalogueUpdatePanel />
         </TabsContent>
         <TabsContent
           value="settings"

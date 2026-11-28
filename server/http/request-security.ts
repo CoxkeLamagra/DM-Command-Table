@@ -21,6 +21,7 @@ export const RATE_LIMITS = {
   adminUpdate: { scope: "admin-update", limit: 30, windowMs: HOUR },
   adminDelete: { scope: "admin-delete", limit: 20, windowMs: HOUR },
   applicationUpdate: { scope: "admin-update", limit: 6, windowMs: HOUR },
+  catalogueUpdate: { scope: "catalogue-update", limit: 30, windowMs: HOUR },
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;
