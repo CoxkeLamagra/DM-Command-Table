@@ -2,6 +2,10 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.3.3 — 2026-11-28
+
+- Remove the 5e.tools fallback added in 12.3.2. 5e.tools answers data requests with a Cloudflare bot check, so the fallback could not work. Bestiary → Import monsters searches dnd5e.lamagra.link only, and the Content-Security-Policy no longer allows `https://5e.tools`. The import code, tests and docs are the same as in 12.3.1. Local JSON imports are unchanged.
+
 ## 12.3.2 — 2026-11-27
 
 - Bestiary → Import monsters now falls back to 5e.tools. Searches still go to dnd5e.lamagra.link first; when it has no match, or it cannot be reached (network error, timeout or error status), the same search runs against `https://5e.tools`. If dnd5e.lamagra.link is down when the window opens, the status line shows "Catalogue connected via 5e.tools" and searching works as usual.
