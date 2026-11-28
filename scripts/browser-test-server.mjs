@@ -219,6 +219,7 @@ const child = spawn(process.execPath, [".next/standalone/server.js"], {
     DM_COMMAND_TABLE_DB_PATH: databasePath,
     DM_COMMAND_TABLE_UPLOAD_PATH: path.join(directory, "uploads"),
     DM_COMMAND_TABLE_TRUST_PROXY: "false",
+    DM_COMMAND_TABLE_5ETOOLS_PATH: path.resolve("tests/fixtures/5etools-src"),
   },
 });
 let stopping = false;

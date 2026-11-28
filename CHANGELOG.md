@@ -2,6 +2,15 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.4.0 — 2026-11-28
+
+- Bestiary → Import monsters can search a copy of the 5etools data stored on the server. Clone `https://github.com/5etools-mirror-3/5etools-src` to `/opt/5etools-src` (or set `DM_COMMAND_TABLE_5ETOOLS_PATH`); the server reads `data/bestiary/*.json` read-only and rebuilds its index when the data changes, so `git pull` needs no restart. Docker installs mount the folder read-only (see docs/docker.md).
+- A new **Import source** switch at the top of the window chooses **Local 5etools copy** (default) or **dnd5e.lamagra.link**. When the local copy is missing, or a search has no local match, the search falls back to dnd5e.lamagra.link.
+- Monsters that 5etools defines as a copy of another monster with changes (about a quarter of the bestiary) are resolved on the server, so they import with a full stat block.
+- Tokens for local monsters are read from the copy's `img/` folder when it exists, otherwise downloaded from dnd5e.lamagra.link.
+- Remove the option to import a local JSON file from the browser.
+- New read-only API routes: `GET /api/bestiary-catalogue`, `/api/bestiary-catalogue/search` and `/api/bestiary-catalogue/image`.
+
 ## 12.3.3 — 2026-11-28
 
 - Remove the 5e.tools fallback added in 12.3.2. 5e.tools answers data requests with a Cloudflare bot check, so the fallback could not work. Bestiary → Import monsters searches dnd5e.lamagra.link only, and the Content-Security-Policy no longer allows `https://5e.tools`. The import code, tests and docs are the same as in 12.3.1. Local JSON imports are unchanged.

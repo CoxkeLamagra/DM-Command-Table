@@ -4,11 +4,11 @@ Docker is the secondary deployment target. It runs the same self-contained stand
 
 ## Prepare and transfer an image
 
-Build an approved source revision on a trusted build machine. Initial builds can download base images and npm dependencies; this is separate from runtime operation. Check out `v12.3.3` for this release and record the exact source commit alongside the image.
+Build an approved source revision on a trusted build machine. Initial builds can download base images and npm dependencies; this is separate from runtime operation. Check out `v12.4.0` for this release and record the exact source commit alongside the image.
 
 ```sh
-docker build -t dm-command-table:12.3.3 .
-docker save -o dm-command-table-12.3.3.tar dm-command-table:12.3.3
+docker build -t dm-command-table:12.4.0 .
+docker save -o dm-command-table-12.4.0.tar dm-command-table:12.4.0
 ```
 
 Alternatively, build from an already prepared self-contained runtime without invoking a package manager. Load the approved Node base image locally first (`node:24.21.0-bookworm-slim`), then use the runtime directory as the entire build context:
@@ -16,8 +16,8 @@ Alternatively, build from an already prepared self-contained runtime without inv
 ```sh
 pnpm package:runtime
 node scripts/runtime-integrity.mjs dist/runtime
-docker build --network none --pull=false -f "$PWD/Dockerfile.runtime" -t dm-command-table:12.3.3 dist/runtime
-docker save -o dm-command-table-12.3.3.tar dm-command-table:12.3.3
+docker build --network none --pull=false -f "$PWD/Dockerfile.runtime" -t dm-command-table:12.4.0 dist/runtime
+docker save -o dm-command-table-12.4.0.tar dm-command-table:12.4.0
 ```
 
 `Dockerfile.runtime` copies only the supplied package and uses the prepared base image. Runtime preparation and base-image approval happen before an offline image build; no registry or package-manager access is needed by its build steps.
@@ -25,7 +25,7 @@ docker save -o dm-command-table-12.3.3.tar dm-command-table:12.3.3
 Transfer the approved image and the repository's `compose.yaml` and `.env.example` using trusted local media. On the offline host:
 
 ```sh
-docker load -i dm-command-table-12.3.3.tar
+docker load -i dm-command-table-12.4.0.tar
 cp .env.example .env
 chmod 600 .env
 openssl rand -base64 32
@@ -38,7 +38,7 @@ Create `compose.local.yaml` beside `compose.yaml`:
 ```yaml
 services:
   dm-command-table:
-    image: dm-command-table:12.3.3
+    image: dm-command-table:12.4.0
     pull_policy: never
 ```
 
@@ -88,7 +88,7 @@ Add the restored paths to the service's `environment` in `compose.local.yaml`:
 ```yaml
 services:
   dm-command-table:
-    image: dm-command-table:12.3.3
+    image: dm-command-table:12.4.0
     pull_policy: never
     environment:
       DM_COMMAND_TABLE_DB_PATH: /data/recovered/dm-command-table.sqlite
@@ -106,10 +106,23 @@ docker compose -p dmct-offline -f compose.yaml -f compose.local.yaml logs --tail
 
 For LAN connectivity, check host bind address, proxy and firewall. For HTTPS login, check proxy trust, forwarded scheme and cookie settings. Validate image build, startup, storage and restore on a disposable Docker host before deployment; source/browser tests alone do not establish container acceptance.
 
-## Optional online monster imports
+## Monster imports from a local 5etools copy
 
-Local JSON imports and normal application use remain offline. To search the online Bestiary, the user's browser must reach `https://dnd5e.lamagra.link`. Choose **Bestiary → Import monsters**; the catalogue connects automatically and shows **Catalogue connected** when ready; no server service, token or updater configuration is required. The downloaded monsters are saved as local campaign records. Keep local-file imports available when the remote catalogue is unreachable.
+**Bestiary → Import monsters** searches a copy of the 5etools data on the server by default (`/opt/5etools-src` inside the container), and falls back to `https://dnd5e.lamagra.link` from the browser when the copy is missing or has no match. To use a local copy, clone it on the host and mount it read-only, for example in a `compose.override.yaml`:
+
+```bash
+git clone --depth 1 https://github.com/5etools-mirror-3/5etools-src.git /opt/5etools-src
+```
+
+```yaml
+services:
+  dm-command-table:
+    volumes:
+      - /opt/5etools-src:/opt/5etools-src:ro
+```
+
+Set `DM_COMMAND_TABLE_5ETOOLS_PATH` to mount it elsewhere. `git pull` on the host updates the data without a restart. Token images are read from its `img/` folder when present, otherwise from dnd5e.lamagra.link.
 
 ## v12 upgrades
 
-Stop the old application and take/verify a consistent backup before switching images. v12.3 automatically migrates supported v11/v12 storage to schema 4 on first start; mount the same persistent data paths and retain cookie/proxy settings. Start the new image and verify health reports `12.3.3`, login, campaign/media access and prepared ordering. Keep the old image and its matching pre-update backup for recovery; older images cannot use the migrated schema-4 database. Docker updates remain host-managed; the Debian root-helper upgrade procedure does not apply inside this container.
+Stop the old application and take/verify a consistent backup before switching images. v12.3 automatically migrates supported v11/v12 storage to schema 4 on first start; mount the same persistent data paths and retain cookie/proxy settings. Start the new image and verify health reports `12.4.0`, login, campaign/media access and prepared ordering. Keep the old image and its matching pre-update backup for recovery; older images cannot use the migrated schema-4 database. Docker updates remain host-managed; the Debian root-helper upgrade procedure does not apply inside this container.

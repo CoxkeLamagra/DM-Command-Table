@@ -1,3 +1,9 @@
+# v12.4.0 local 5etools bestiary import — 2026-11-28
+
+This release lets Bestiary → Import monsters search a copy of the 5etools data stored on the server (`/opt/5etools-src`, or `DM_COMMAND_TABLE_5ETOOLS_PATH`). The server reads only `data/bestiary/*.json` and images below `img/`, read-only, through three new authenticated GET routes; image paths are checked against traversal and symlinks. `_copy` monsters are resolved into full stat blocks. An Import source switch chooses the local copy (default) or dnd5e.lamagra.link, and searches fall back to dnd5e.lamagra.link when the local copy is missing or has no match. The browser JSON-file import is removed. Storage formats are unchanged. Formatting, ESLint, TypeScript, 197 unit tests and 22 browser tests passed locally and in pull-request CI, and the resolver was checked against the full 5etools-src bestiary (4,683 monsters, 1,145 `_copy` entries). No live host was updated.
+
+---
+
 # v12.3.3 remove the bestiary import fallback — 2026-11-28
 
 This release removes the 5e.tools fallback that v12.3.2 added to Bestiary → Import monsters. Requests to 5e.tools for `/search/index.json` and `/data/bestiary/*.json` return a Cloudflare challenge (HTTP 403, `cf-mitigated: challenge`) instead of JSON, so the fallback could not load data. The import code, URL guard, CSP `connect-src`, tests and catalogue docs are identical to v12.3.1. API and storage formats are unchanged. Formatting, ESLint, TypeScript and the unit tests passed locally and in pull-request CI. No live host was updated.

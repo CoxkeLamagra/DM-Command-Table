@@ -1,0 +1,247 @@
+import { readFile, realpath, stat } from "node:fs/promises";
+import path from "node:path";
+import { z } from "zod";
+import { PublicApiError } from "../http/errors.ts";
+import { resolveCopy } from "./fiveetools-copy.ts";
+
+/**
+ * Read-only access to a local copy of the 5etools data
+ * (https://github.com/5etools-mirror-3/5etools-src), so the bestiary import
+ * can search monsters without the browser contacting an outside site.
+ * Only `data/bestiary/*.json` and images under `img/` are ever read.
+ */
+export const DEFAULT_FIVEETOOLS_PATH = "/opt/5etools-src";
+const FILE_LIMIT = 32 * 1024 * 1024;
+const TOKEN_LIMIT = 2 * 1024 * 1024;
+const RESULT_LIMIT = 50;
+const FILE_CACHE_LIMIT = 16;
+const bestiaryFile = /^bestiary-[a-z0-9_-]+\.json$/i;
+const imageTypes: Record<string, string> = {
+  ".webp": "image/webp",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+};
+
+type Reference = { name: string; source: string; file: string; key: string };
+type Index = {
+  root: string;
+  stamp: number;
+  references: Reference[];
+  byKey: Map<string, Reference>;
+};
+
+let index: Promise<Index> | null = null;
+let indexKey: string | null = null;
+const files = new Map<string, Promise<unknown[]>>();
+
+export function fiveEToolsRoot(
+  environment: Record<string, string | undefined> = process.env,
+): string {
+  return path.resolve(
+    /* turbopackIgnore: true */ environment.DM_COMMAND_TABLE_5ETOOLS_PATH ||
+      DEFAULT_FIVEETOOLS_PATH,
+  );
+}
+
+const identity = (name: string, source: string) =>
+  `${name.trim()}::${source.trim()}`.toLowerCase();
+
+async function readBounded(file: string, limit: number): Promise<Buffer> {
+  const info = await stat(file);
+  if (!info.isFile() || info.size > limit)
+    throw new Error(`Unreadable catalogue file: ${file}`);
+  return readFile(file);
+}
+
+async function readMonsters(root: string, file: string): Promise<unknown[]> {
+  if (!bestiaryFile.test(file)) throw new Error("Invalid bestiary file name.");
+  const key = `${root}\0${file}`;
+  const cached = files.get(key);
+  if (cached) {
+    // Keep recently used files at the end of the eviction order.
+    files.delete(key);
+    files.set(key, cached);
+    return cached;
+  }
+  const loading = readBounded(
+    path.join(/* turbopackIgnore: true */ root, "data", "bestiary", file),
+    FILE_LIMIT,
+  ).then((bytes) => {
+    const parsed = z
+      .object({ monster: z.array(z.unknown()).max(10000).optional() })
+      .parse(JSON.parse(bytes.toString("utf8")));
+    return parsed.monster ?? [];
+  });
+  files.set(key, loading);
+  loading.catch(() => files.delete(key));
+  while (files.size > FILE_CACHE_LIMIT)
+    files.delete(files.keys().next().value!);
+  return loading;
+}
+
+async function buildIndex(root: string, stamp: number): Promise<Index> {
+  const sources = z
+    .record(z.string().max(100), z.string().regex(bestiaryFile))
+    .parse(
+      JSON.parse(
+        (
+          await readBounded(
+            path.join(
+              /* turbopackIgnore: true */ root,
+              "data",
+              "bestiary",
+              "index.json",
+            ),
+            1024 * 1024,
+          )
+        ).toString("utf8"),
+      ),
+    );
+  const references = new Map<string, Reference>();
+  const entry = z.object({
+    name: z.string().trim().min(1).max(200),
+    source: z.string().trim().min(1).max(100),
+  });
+  for (const file of new Set(Object.values(sources))) {
+    let monsters: unknown[];
+    try {
+      monsters = await readMonsters(root, file);
+    } catch {
+      continue; // One unreadable book must not hide the others.
+    }
+    for (const monster of monsters) {
+      const parsed = entry.safeParse(monster);
+      if (!parsed.success) continue;
+      const key = identity(parsed.data.name, parsed.data.source);
+      if (!references.has(key))
+        references.set(key, { ...parsed.data, file, key });
+    }
+  }
+  return {
+    root,
+    stamp,
+    references: [...references.values()],
+    byKey: references,
+  };
+}
+
+/** The current index, rebuilt when `data/bestiary/index.json` changes (for example after `git pull`). */
+async function currentIndex(root = fiveEToolsRoot()): Promise<Index | null> {
+  let stamp: number;
+  try {
+    stamp = (
+      await stat(
+        path.join(
+          /* turbopackIgnore: true */ root,
+          "data",
+          "bestiary",
+          "index.json",
+        ),
+      )
+    ).mtimeMs;
+  } catch {
+    return null;
+  }
+  const key = `${root}\0${stamp}`;
+  if (!index || indexKey !== key) {
+    if (indexKey !== null) files.clear();
+    indexKey = key;
+    const building = buildIndex(root, stamp);
+    index = building;
+    building.catch(() => {
+      if (index === building) {
+        index = null;
+        indexKey = null;
+      }
+    });
+  }
+  return index.catch(() => null);
+}
+
+export async function localCatalogueStatus(root?: string) {
+  const current = await currentIndex(root);
+  return current
+    ? { available: true, monsters: current.references.length }
+    : { available: false, monsters: 0 };
+}
+
+/**
+ * Up to 50 5etools monster records whose name or source contains `query`.
+ * `_copy` records are resolved into complete stat blocks.
+ */
+export async function searchLocalCatalogue(
+  query: string,
+  root?: string,
+): Promise<{ available: boolean; monster: unknown[] }> {
+  const current = await currentIndex(root);
+  if (!current) return { available: false, monster: [] };
+  const term = query.trim().toLowerCase().slice(0, 200);
+  if (term.length < 2) return { available: true, monster: [] };
+  const matches = current.references
+    .filter((item) =>
+      `${item.name} ${item.source}`.toLowerCase().includes(term),
+    )
+    .slice(0, RESULT_LIMIT);
+  const find = async (reference: Reference) => {
+    const records = await readMonsters(current.root, reference.file).catch(
+      () => [],
+    );
+    const record = records.find((item) => {
+      const value = item as { name?: unknown; source?: unknown };
+      return (
+        typeof value?.name === "string" &&
+        typeof value.source === "string" &&
+        identity(value.name, value.source) === reference.key
+      );
+    });
+    return (record as Record<string, unknown> | undefined) ?? null;
+  };
+  const lookup = async (name: string, source: string) => {
+    const reference = current.byKey.get(identity(name, source));
+    return reference ? find(reference) : null;
+  };
+  const monster: unknown[] = [];
+  for (const match of matches) {
+    const record = await find(match);
+    if (record) monster.push(await resolveCopy(record, lookup));
+  }
+  return { available: true, monster };
+}
+
+/** A token or other image below the local copy's `img/` folder, or null when it is not there. */
+export async function readLocalCatalogueImage(
+  relativePath: string,
+  root = fiveEToolsRoot(),
+): Promise<{ bytes: Buffer; type: string } | null> {
+  if (
+    !relativePath ||
+    relativePath.length > 1000 ||
+    relativePath.includes("\0") ||
+    relativePath.includes("\\") ||
+    relativePath.startsWith("/") ||
+    relativePath.split("/").some((part) => part === ".." || part === ".")
+  )
+    throw new PublicApiError("Invalid catalogue image path.");
+  const type = imageTypes[path.extname(relativePath).toLowerCase()];
+  if (!type) throw new PublicApiError("Invalid catalogue image path.");
+  try {
+    const images = await realpath(
+      path.join(/* turbopackIgnore: true */ root, "img"),
+    );
+    const file = await realpath(
+      path.join(/* turbopackIgnore: true */ images, relativePath),
+    );
+    if (!file.startsWith(images + path.sep)) return null;
+    return { bytes: await readBounded(file, TOKEN_LIMIT), type };
+  } catch {
+    return null;
+  }
+}
+
+/** Forget cached indexes and files (tests). */
+export function resetLocalCatalogue(): void {
+  index = null;
+  indexKey = null;
+  files.clear();
+}

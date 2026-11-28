@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("local catalogue search, preview, import and replacement work with external requests denied", async ({
+test("the local 5etools copy is the default source and imports work with external requests denied", async ({
   page,
 }) => {
   const external: string[] = [];
@@ -11,16 +11,6 @@ test("local catalogue search, preview, import and replacement work with external
       return route.abort();
     }
     return route.continue();
-  });
-  // Slow down file reads so a search typed while the catalogue is parsing
-  // would be cleared if the upload reset the query after its file read.
-  await page.addInitScript(() => {
-    const read = Blob.prototype.text;
-    Blob.prototype.text = function (this: Blob) {
-      return new Promise((resolve) => setTimeout(resolve, 500)).then(() =>
-        read.call(this),
-      );
-    };
   });
   const response = await page.goto("/");
   expect(response?.headers()["content-security-policy"]).toContain(
@@ -38,32 +28,20 @@ test("local catalogue search, preview, import and replacement work with external
     dialog.getByRole("button", { name: "Connect to remote catalogue" }),
   ).toHaveCount(0);
   await expect(
-    dialog.getByText("Remote catalogue unavailable", { exact: true }),
+    dialog.getByRole("radio", { name: "Local 5etools copy" }),
+  ).toBeChecked();
+  await expect(dialog.locator('input[type="file"]')).toHaveCount(0);
+  await expect(
+    dialog.getByText("Local 5etools copy · 2 monsters indexed", {
+      exact: true,
+    }),
   ).toBeVisible();
-  const upload = () =>
-    dialog.locator('input[type="file"]').setInputFiles({
-      name: "local.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(
-        JSON.stringify({
-          monster: [
-            {
-              name: "Offline drake",
-              source: "LOCAL",
-              type: "dragon",
-              ac: [16],
-              hp: { average: 42 },
-              cr: "3",
-              action: [{ name: "Bite", entries: ["1 damage"] }],
-            },
-          ],
-        }),
-      ),
-    });
-  await upload();
   await dialog.getByPlaceholder("Type at least two characters…").fill("drake");
   await expect(dialog.getByText(/CR 3 · dragon · AC 16 · HP 42/)).toBeVisible();
-  await dialog.getByText("Offline drake", { exact: true }).click();
+  await dialog.getByText("View stat block for Offline drake").click();
+  const preview = dialog.getByRole("img", { name: "Offline drake token" });
+  await expect(preview).toBeVisible();
+  await dialog.getByLabel("Select Offline drake", { exact: true }).check();
   await dialog
     .getByRole("button", { name: "Import selected (1)", exact: true })
     .click();
@@ -75,9 +53,8 @@ test("local catalogue search, preview, import and replacement work with external
   await page
     .getByRole("button", { name: "Import monsters", exact: true })
     .click();
-  await upload();
   await dialog.getByPlaceholder("Type at least two characters…").fill("drake");
-  await dialog.getByText("Offline drake", { exact: true }).click();
+  await dialog.getByLabel("Select Offline drake", { exact: true }).check();
   page.once("dialog", (prompt) => prompt.accept());
   await dialog
     .getByRole("button", { name: "Import selected (1)", exact: true })
@@ -87,8 +64,59 @@ test("local catalogue search, preview, import and replacement work with external
       exact: true,
     }),
   ).toBeVisible();
-  expect(external.length).toBeGreaterThan(0);
-  expect(
-    external.every((origin) => origin === "https://dnd5e.lamagra.link"),
-  ).toBe(true);
+  // The local copy had matches and the token, so nothing left this server.
+  expect(external).toEqual([]);
+});
+
+test("a search with no local match falls back to dnd5e.lamagra.link", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  const payloads: Record<string, unknown> = {
+    "/search/index.json": {
+      m: { s: { MM: 1 } },
+      x: [{ c: 1, n: "Fallback goblin", s: 1 }],
+    },
+    "/data/bestiary/index.json": { MM: "bestiary-mm.json" },
+    "/data/bestiary/bestiary-mm.json": {
+      monster: [
+        { name: "Fallback goblin", source: "MM", type: "humanoid", cr: "1/4" },
+      ],
+    },
+  };
+  await page.route("https://dnd5e.lamagra.link/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    requests.push(path);
+    return route.fulfill({
+      json: payloads[path],
+      headers: { "access-control-allow-origin": "*" },
+    });
+  });
+  await page.goto("/");
+  await page.getByLabel("Username", { exact: true }).fill("browser-offline");
+  await page.getByLabel("Password", { exact: true }).fill("browser-test-pass");
+  await page.locator('form button[type="submit"]').click();
+  await page.getByRole("button", { name: "Bestiary", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Import monsters", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByText("Local 5etools copy · 2 monsters indexed", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await dialog.getByPlaceholder("Type at least two characters…").fill("drake");
+  await expect(dialog.getByText(/CR 3 · dragon/)).toBeVisible();
+  expect(requests).toEqual([]);
+  await dialog.getByPlaceholder("Type at least two characters…").fill("goblin");
+  await expect(
+    dialog.getByText("Fallback goblin", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText(
+      "No local match; showing results from dnd5e.lamagra.link.",
+    ),
+  ).toBeVisible();
+  expect(requests).toContain("/data/bestiary/bestiary-mm.json");
 });

@@ -1,0 +1,48 @@
+{
+  "monster": [
+    {
+      "name": "Offline drake",
+      "source": "LOCAL",
+      "hasToken": true,
+      "type": "dragon",
+      "ac": [16],
+      "hp": {
+        "average": 42,
+        "formula": "5d10 + 15"
+      },
+      "cr": "3",
+      "str": 16,
+      "dex": 12,
+      "con": 16,
+      "int": 6,
+      "wis": 10,
+      "cha": 8,
+      "action": [
+        {
+          "name": "Bite",
+          "entries": ["1 damage"]
+        }
+      ]
+    },
+    {
+      "name": "Offline wyrmling",
+      "source": "LOCAL",
+      "_copy": {
+        "name": "Offline drake",
+        "source": "LOCAL",
+        "_mod": {
+          "*": {
+            "mode": "replaceTxt",
+            "replace": "damage",
+            "with": "harm"
+          }
+        }
+      },
+      "cr": "1"
+    },
+    {
+      "name": "",
+      "source": "LOCAL"
+    }
+  ]
+}
