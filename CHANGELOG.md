@@ -2,11 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
-## Unreleased
+## 12.5.0 — 2026-11-28
 
 - **Administration → Update Application** has a new **5etools bestiary and tokens** panel. **Check for updates** compares the server's 5etools data folder and token folder with GitHub without downloading anything; **Update bestiary and tokens** pulls the new commits. The application keeps running and uses the new data from the next search.
 - The token folder is updated when `img/` is its own Git checkout, such as a sparse clone of 5etools-img linked as `img`. Plain token files, missing folders, local changes and low disk space (under 1 GiB free) are reported in the panel and nothing is changed. Shallow clones stay shallow and the previous version's objects are removed after each update. See docs/debian-13-lxc.md.
-- The work runs in the root update broker; Git runs as the owner of each checkout with hooks disabled, and the browser can only choose check or update. Run `bash /opt/dm-command-table/current/deploy/debian-13/install-gui-updater` once as root after updating to install the new helper.
+- The work runs in the root update broker; Git runs as the owner of each checkout with hooks disabled, and the browser can only choose check or update. Run `bash /opt/dm-command-table/current/deploy/debian-13/install-gui-updater` once as root after updating to 12.5.0 to install the new helper.
 - The local bestiary index now also refreshes when individual bestiary files change without `index.json` changing.
 - New API route: `GET`/`POST /api/admin/catalogue-updates`.
 
