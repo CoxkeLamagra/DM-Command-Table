@@ -2,7 +2,7 @@
 
 The supported DM Command Table release history starts at v11.
 
-## Unreleased
+## 12.4.0 — 2026-11-28
 
 - Bestiary → Import monsters can search a copy of the 5etools data stored on the server. Clone `https://github.com/5etools-mirror-3/5etools-src` to `/opt/5etools-src` (or set `DM_COMMAND_TABLE_5ETOOLS_PATH`); the server reads `data/bestiary/*.json` read-only and rebuilds its index when the data changes, so `git pull` needs no restart. Docker installs mount the folder read-only (see docs/docker.md).
 - A new **Import source** switch at the top of the window chooses **Local 5etools copy** (default) or **dnd5e.lamagra.link**. When the local copy is missing, or a search has no local match, the search falls back to dnd5e.lamagra.link.
