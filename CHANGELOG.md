@@ -2,6 +2,13 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.5.1 — 2026-11-28
+
+- Refactor without changing behaviour: Players/NPCs, Sessions and Story share one save and delete path for revision checks, audit events, search entries and image references, and image-reference queries reuse cached SQL statements.
+- Bestiary → Import monsters: the local 5etools copy and dnd5e.lamagra.link use the same matching rules, and searches of the local copy are faster because the server no longer rescans whole bestiary files for each result.
+- Move Combat turn order and picker additions into a tested module, remove unused interface code and update docs/architecture.md.
+- API routes, data formats, the database schema (version 4) and the update helpers are unchanged; no `install-gui-updater` run is needed.
+
 ## 12.5.0 — 2026-11-28
 
 - **Administration → Update Application** has a new **5etools bestiary and tokens** panel. **Check for updates** compares the server's 5etools data folder and token folder with GitHub without downloading anything; **Update bestiary and tokens** pulls the new commits. The application keeps running and uses the new data from the next search.
