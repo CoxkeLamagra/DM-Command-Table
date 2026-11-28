@@ -17,7 +17,7 @@ import type {
   PreparedCombatant,
   PreparedEncounter,
 } from "../../domain/encounters.ts";
-import { conflictOrMissing, touch } from "./persistence.ts";
+import { changed, conflictOrMissing } from "../support/resource-persistence.ts";
 type PreparedRow = Omit<
   PreparedEncounter,
   "monsters" | "combatants" | "createdAt" | "updatedAt"
@@ -130,7 +130,7 @@ export function createPreparedRepository(database: DatabaseSync) {
               campaignId,
             );
         });
-        touch(
+        changed(
           database,
           campaignId,
           actorUserId,
@@ -174,7 +174,7 @@ export function createPreparedRepository(database: DatabaseSync) {
         ).map((entry) => ({ ...entry, notes: sanitizeRichText(entry.notes) }));
         replacePreparedCombatants(database, id, combatants);
         replacePreparedMonsters(database, campaignId, id, input.monsters);
-        touch(
+        changed(
           database,
           campaignId,
           actorUserId,
@@ -238,7 +238,7 @@ export function createPreparedRepository(database: DatabaseSync) {
         ).map((entry) => ({ ...entry, notes: sanitizeRichText(entry.notes) }));
         replacePreparedCombatants(database, id, combatants);
         replacePreparedMonsters(database, campaignId, id, input.monsters);
-        touch(
+        changed(
           database,
           campaignId,
           actorUserId,
@@ -276,7 +276,7 @@ export function createPreparedRepository(database: DatabaseSync) {
         ).run(id, campaignId);
         if (!result.changes)
           throw new ResourceNotFoundError("prepared encounter", id);
-        touch(
+        changed(
           database,
           campaignId,
           actorUserId,

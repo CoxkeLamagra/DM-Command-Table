@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reconcileSaved } from "../features/encounters/drafts.ts";
+import { reconcileSaved } from "../features/shared/draft-state.ts";
 test("save responses preserve edits made while a save is in flight", () => {
   const submitted = {
     id: "encounter",

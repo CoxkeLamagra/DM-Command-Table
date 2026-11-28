@@ -3,9 +3,14 @@ import { catalogueIdentity, parseCatalogue } from "./local-catalogue.ts";
 import type { FiveEToolsMonster } from "./fiveetools.ts";
 
 import { fetchCatalogue, readCatalogueBody } from "./catalogue-download.ts";
+import {
+  BESTIARY_FILE_PATTERN,
+  catalogueTerm,
+  matchCatalogue,
+} from "../../domain/catalogue-search.ts";
 export { BESTIARY_BASE } from "./catalogue-download.ts";
 export type RemoteMonsterRef = { name: string; source: string; file: string };
-const filename = z.string().regex(/^bestiary-[a-z0-9_-]+\.json$/i);
+const filename = z.string().regex(BESTIARY_FILE_PATTERN);
 async function download(path: string, signal?: AbortSignal): Promise<string> {
   const response = await fetchCatalogue(path, 15000, signal);
   const { bytes } = await readCatalogueBody(response, 32 * 1024 * 1024);
@@ -57,13 +62,9 @@ export async function searchRemoteCatalogue(
   cache: Map<string, FiveEToolsMonster[]>,
   signal?: AbortSignal,
 ): Promise<FiveEToolsMonster[]> {
-  const term = query.trim().toLowerCase();
-  if (term.length < 2) return [];
-  const matches = catalogue
-    .filter((item) =>
-      `${item.name} ${item.source}`.toLowerCase().includes(term),
-    )
-    .slice(0, 50);
+  const term = catalogueTerm(query);
+  if (term === null) return [];
+  const matches = matchCatalogue(term, catalogue);
   for (const file of new Set(matches.map((item) => item.file))) {
     filename.parse(file);
     if (!cache.has(file)) {

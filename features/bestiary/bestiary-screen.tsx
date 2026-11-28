@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { SaveStatus } from "@/features/shared/save-status";
 import { useDraftRecovery } from "../shared/draft-recovery";
 import { useUnsavedChanges } from "@/features/shared/unsaved-changes";
-import { reconcileSaved } from "@/features/encounters/drafts";
+import { reconcileSaved } from "@/features/shared/draft-state";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {

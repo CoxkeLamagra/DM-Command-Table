@@ -1,6 +1,6 @@
 "use client";
 import { createRecordSearch } from "../shared/search";
-import { isDraftDirty } from "@/features/shared/draft-state";
+import { isDraftDirty, reconcileSaved } from "@/features/shared/draft-state";
 
 import { deleteRecords } from "../shared/api";
 
@@ -14,7 +14,6 @@ import {
 import { SaveStatus } from "@/features/shared/save-status";
 import { useDraftRecovery } from "../shared/draft-recovery";
 import { useUnsavedChanges } from "@/features/shared/unsaved-changes";
-import { reconcileSaved } from "@/features/encounters/drafts";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {

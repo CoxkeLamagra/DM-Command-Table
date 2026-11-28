@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FiveEToolsMonster } from "./fiveetools.ts";
+import { catalogueKey } from "../../domain/catalogue-search.ts";
 
 const number = z.number().finite();
 const entries = z
@@ -101,7 +102,7 @@ const monster = z.object({
 export function catalogueIdentity(
   item: Pick<FiveEToolsMonster, "name" | "source">,
 ): string {
-  return `${item.name.trim()}::${item.source.trim()}`.toLowerCase();
+  return catalogueKey(item.name, item.source);
 }
 
 export function parseCatalogue(text: string): FiveEToolsMonster[] {
@@ -130,17 +131,4 @@ export function parseCatalogueEntries(values: unknown[]): FiveEToolsMonster[] {
   return [
     ...new Map(valid.map((item) => [catalogueIdentity(item), item])).values(),
   ];
-}
-
-export function searchCatalogue(
-  query: string,
-  catalogue: FiveEToolsMonster[],
-): FiveEToolsMonster[] {
-  const term = query.trim().toLowerCase();
-  if (term.length < 2) return [];
-  return catalogue
-    .filter((item) =>
-      `${item.name} ${item.source}`.toLowerCase().includes(term),
-    )
-    .slice(0, 50);
 }

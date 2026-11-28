@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { requestJson } from "../shared/api";
+import { getApplicationUpdates, startApplicationUpdate } from "../shared/api";
 import type { UpdateState } from "@/domain/updates";
 
 const labels: Record<string, string> = {
@@ -33,7 +33,7 @@ export function UpdatePanel() {
     let timer: ReturnType<typeof setTimeout>;
     async function poll() {
       try {
-        const value = await requestJson<UpdateState>("/api/admin/updates");
+        const value = await getApplicationUpdates();
         if (!active) return;
         setState(value);
         setMessage("");
@@ -68,13 +68,7 @@ export function UpdatePanel() {
       return;
     setStarting(true);
     try {
-      setState(
-        await requestJson<UpdateState>("/api/admin/updates", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ action: "start" }),
-        }),
-      );
+      setState(await startApplicationUpdate());
       setMessage("");
     } catch (error) {
       setMessage(

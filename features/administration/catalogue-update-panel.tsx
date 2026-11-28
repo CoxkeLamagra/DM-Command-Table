@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { requestJson } from "../shared/api";
+import { getCatalogueUpdates, runCatalogueUpdate } from "../shared/api";
 import type {
   CatalogueRepository,
   CatalogueUpdateState,
@@ -51,9 +51,7 @@ export function CatalogueUpdatePanel() {
     async function poll() {
       clearTimeout(timer);
       try {
-        const value = await requestJson<CatalogueUpdateState>(
-          "/api/admin/catalogue-updates",
-        );
+        const value = await getCatalogueUpdates();
         if (!active) return;
         setState(value);
         setMessage("");
@@ -87,16 +85,7 @@ export function CatalogueUpdatePanel() {
       return;
     setBusy(true);
     try {
-      setState(
-        await requestJson<CatalogueUpdateState>(
-          "/api/admin/catalogue-updates",
-          {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ action }),
-          },
-        ),
-      );
+      setState(await runCatalogueUpdate(action));
       setMessage("");
     } catch (error) {
       setMessage(

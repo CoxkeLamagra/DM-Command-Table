@@ -57,6 +57,26 @@ export function assertUpdated(
   );
 }
 
+/** Throws the not-found or revision-conflict error for a stale write detected without an UPDATE. */
+export function conflictOrMissing(
+  database: DatabaseSync,
+  table: "prepared_encounters" | "combat_encounters",
+  resourceType: string,
+  id: string,
+  expectedRevision: number,
+  campaignId: string,
+): void {
+  assertUpdated(
+    database,
+    table,
+    resourceType,
+    id,
+    expectedRevision,
+    0,
+    campaignId,
+  );
+}
+
 export function changed(
   database: DatabaseSync,
   campaignId: string,

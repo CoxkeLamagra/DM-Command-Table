@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  parseCatalogue,
-  searchCatalogue,
-} from "../features/bestiary/local-catalogue.ts";
+import { parseCatalogue } from "../features/bestiary/local-catalogue.ts";
+import { catalogueTerm, matchCatalogue } from "../domain/catalogue-search.ts";
 import { convertCatalogueMonster } from "../features/bestiary/fiveetools.ts";
 
 test("local catalogues validate conversion fields, deduplicate by source and search without network access", () => {
@@ -22,8 +20,8 @@ test("local catalogues validate conversion fields, deduplicate by source and sea
     }),
   );
   assert.equal(catalogue.length, 2);
-  assert.equal(searchCatalogue(" mm ", catalogue).length, 1);
-  assert.equal(searchCatalogue("g", catalogue).length, 0);
+  assert.equal(matchCatalogue(catalogueTerm(" mm "), catalogue).length, 1);
+  assert.equal(matchCatalogue(catalogueTerm("g"), catalogue).length, 0);
   assert.equal(convertCatalogueMonster(catalogue[0], () => "id").hp, 8);
   for (const entry of [
     null,
@@ -83,4 +81,22 @@ test("catalogue accepts null ability sections and choice creature types without 
       }),
     ),
   );
+});
+
+test("catalogue matching is shared by the local copy and the remote catalogue", () => {
+  assert.equal(catalogueTerm(" a "), null);
+  assert.equal(catalogueTerm(" DRAKE "), "drake");
+  assert.equal(catalogueTerm("x".repeat(300), 200), "x".repeat(200));
+  const items = Array.from({ length: 80 }, (_, index) => ({
+    name: `Goblin ${index}`,
+    source: index % 2 ? "MM" : "VGM",
+  }));
+  const matches = matchCatalogue(catalogueTerm("goblin"), items);
+  assert.equal(matches.length, 50);
+  assert.deepEqual(matches[0], items[0]);
+  assert.deepEqual(matchCatalogue(catalogueTerm("vgm"), items.slice(0, 4)), [
+    items[0],
+    items[2],
+  ]);
+  assert.deepEqual(matchCatalogue(null, items), []);
 });

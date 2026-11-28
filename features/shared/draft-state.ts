@@ -14,3 +14,12 @@ export function acceptSavedDraft<T extends { id: string; revision: number }>(
     ? saved
     : { ...current, id: saved.id, revision: saved.revision };
 }
+
+/** The edited record after a save of `submitted` that `current` started from. */
+export function reconcileSaved<T extends { id: string; revision: number }>(
+  current: T,
+  submitted: T,
+  saved: T,
+): T {
+  return acceptSavedDraft(current, submitted, saved)!;
+}

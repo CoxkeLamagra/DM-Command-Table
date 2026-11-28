@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { reconcileSaved } from "./drafts";
+import { reconcileSaved } from "../shared/draft-state";
 import { useDraftRecovery } from "../shared/draft-recovery";
 import { useUnsavedChanges } from "../shared/unsaved-changes";
 import type { PreparedEncountersProps } from "./prepared-types";

@@ -3,6 +3,13 @@ import path from "node:path";
 import { z } from "zod";
 import { PublicApiError } from "../http/errors.ts";
 import { resolveCopy } from "./fiveetools-copy.ts";
+import {
+  BESTIARY_FILE_PATTERN,
+  catalogueKey,
+  catalogueSearchText,
+  catalogueTerm,
+  matchCatalogue,
+} from "../../domain/catalogue-search.ts";
 
 /**
  * Read-only access to a local copy of the 5etools data
@@ -13,9 +20,8 @@ import { resolveCopy } from "./fiveetools-copy.ts";
 export const DEFAULT_FIVEETOOLS_PATH = "/opt/5etools-src";
 const FILE_LIMIT = 32 * 1024 * 1024;
 const TOKEN_LIMIT = 2 * 1024 * 1024;
-const RESULT_LIMIT = 50;
 const FILE_CACHE_LIMIT = 16;
-const bestiaryFile = /^bestiary-[a-z0-9_-]+\.json$/i;
+const bestiaryFile = BESTIARY_FILE_PATTERN;
 const imageTypes: Record<string, string> = {
   ".webp": "image/webp",
   ".png": "image/png",
@@ -23,7 +29,19 @@ const imageTypes: Record<string, string> = {
   ".jpeg": "image/jpeg",
 };
 
-type Reference = { name: string; source: string; file: string; key: string };
+type Reference = {
+  name: string;
+  source: string;
+  file: string;
+  key: string;
+  /** Lowercase name and source, computed once per index build. */
+  searchText: string;
+};
+type BestiaryFile = {
+  monsters: unknown[];
+  /** First record for each catalogue key, built on first lookup. */
+  byKey?: Map<string, Record<string, unknown>>;
+};
 type Index = {
   root: string;
   stamp: number;
@@ -33,7 +51,7 @@ type Index = {
 
 let index: Promise<Index> | null = null;
 let indexKey: string | null = null;
-const files = new Map<string, Promise<unknown[]>>();
+const files = new Map<string, Promise<BestiaryFile>>();
 
 export function fiveEToolsRoot(
   environment: Record<string, string | undefined> = process.env,
@@ -44,8 +62,7 @@ export function fiveEToolsRoot(
   );
 }
 
-const identity = (name: string, source: string) =>
-  `${name.trim()}::${source.trim()}`.toLowerCase();
+const identity = catalogueKey;
 
 async function readBounded(file: string, limit: number): Promise<Buffer> {
   const info = await stat(file);
@@ -54,7 +71,10 @@ async function readBounded(file: string, limit: number): Promise<Buffer> {
   return readFile(file);
 }
 
-async function readMonsters(root: string, file: string): Promise<unknown[]> {
+async function readBestiaryFile(
+  root: string,
+  file: string,
+): Promise<BestiaryFile> {
   if (!bestiaryFile.test(file)) throw new Error("Invalid bestiary file name.");
   const key = `${root}\0${file}`;
   const cached = files.get(key);
@@ -71,13 +91,44 @@ async function readMonsters(root: string, file: string): Promise<unknown[]> {
     const parsed = z
       .object({ monster: z.array(z.unknown()).max(10000).optional() })
       .parse(JSON.parse(bytes.toString("utf8")));
-    return parsed.monster ?? [];
+    return { monsters: parsed.monster ?? [] };
   });
   files.set(key, loading);
   loading.catch(() => files.delete(key));
   while (files.size > FILE_CACHE_LIMIT)
     files.delete(files.keys().next().value!);
   return loading;
+}
+
+async function readMonsters(root: string, file: string): Promise<unknown[]> {
+  return (await readBestiaryFile(root, file)).monsters;
+}
+
+/** The record for `key` in `file`, using a per-file lookup table instead of a scan. */
+async function findMonster(
+  root: string,
+  file: string,
+  key: string,
+): Promise<Record<string, unknown> | null> {
+  let loaded: BestiaryFile;
+  try {
+    loaded = await readBestiaryFile(root, file);
+  } catch {
+    return null;
+  }
+  if (!loaded.byKey) {
+    const byKey = new Map<string, Record<string, unknown>>();
+    for (const item of loaded.monsters) {
+      const value = item as { name?: unknown; source?: unknown };
+      if (typeof value?.name !== "string" || typeof value.source !== "string")
+        continue;
+      const itemKey = identity(value.name, value.source);
+      if (!byKey.has(itemKey))
+        byKey.set(itemKey, item as Record<string, unknown>);
+    }
+    loaded.byKey = byKey;
+  }
+  return loaded.byKey.get(key) ?? null;
 }
 
 async function buildIndex(root: string, stamp: number): Promise<Index> {
@@ -115,7 +166,12 @@ async function buildIndex(root: string, stamp: number): Promise<Index> {
       if (!parsed.success) continue;
       const key = identity(parsed.data.name, parsed.data.source);
       if (!references.has(key))
-        references.set(key, { ...parsed.data, file, key });
+        references.set(key, {
+          ...parsed.data,
+          file,
+          key,
+          searchText: catalogueSearchText(parsed.data.name, parsed.data.source),
+        });
     }
   }
   return {
@@ -179,27 +235,13 @@ export async function searchLocalCatalogue(
 ): Promise<{ available: boolean; monster: unknown[] }> {
   const current = await currentIndex(root);
   if (!current) return { available: false, monster: [] };
-  const term = query.trim().toLowerCase().slice(0, 200);
-  if (term.length < 2) return { available: true, monster: [] };
-  const matches = current.references
-    .filter((item) =>
-      `${item.name} ${item.source}`.toLowerCase().includes(term),
-    )
-    .slice(0, RESULT_LIMIT);
-  const find = async (reference: Reference) => {
-    const records = await readMonsters(current.root, reference.file).catch(
-      () => [],
-    );
-    const record = records.find((item) => {
-      const value = item as { name?: unknown; source?: unknown };
-      return (
-        typeof value?.name === "string" &&
-        typeof value.source === "string" &&
-        identity(value.name, value.source) === reference.key
-      );
-    });
-    return (record as Record<string, unknown> | undefined) ?? null;
-  };
+  const matches = matchCatalogue(
+    catalogueTerm(query, 200),
+    current.references,
+    (item) => item.searchText,
+  );
+  const find = (reference: Reference) =>
+    findMonster(current.root, reference.file, reference.key);
   const lookup = async (name: string, source: string) => {
     const reference = current.byKey.get(identity(name, source));
     return reference ? find(reference) : null;
