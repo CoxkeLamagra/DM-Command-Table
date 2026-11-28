@@ -10,7 +10,7 @@ import {
 import { RevisionConflictError } from "../http/conflicts.ts";
 import { syncScreenshotReferences } from "../media/screenshots.ts";
 import type { CombatEncounter } from "../../domain/encounters.ts";
-import { conflictOrMissing, touch } from "./persistence.ts";
+import { changed, conflictOrMissing } from "../support/resource-persistence.ts";
 import {
   pruneCombatHistory,
   replaceCombatants,
@@ -86,7 +86,14 @@ export function createCombatRepository(database: DatabaseSync) {
             campaignId,
           );
         replaceCombatants(database, campaignId, current.id, input.combatants);
-        touch(database, campaignId, actorUserId, "combat", current.id, action);
+        changed(
+          database,
+          campaignId,
+          actorUserId,
+          "combat",
+          current.id,
+          action,
+        );
         syncScreenshotReferences(
           database,
           campaignId,
@@ -178,7 +185,14 @@ export function createCombatRepository(database: DatabaseSync) {
         statement(database, "DELETE FROM combat_history WHERE id = ?").run(
           history.id,
         );
-        touch(database, campaignId, actorUserId, "combat", current.id, "undo");
+        changed(
+          database,
+          campaignId,
+          actorUserId,
+          "combat",
+          current.id,
+          "undo",
+        );
         syncScreenshotReferences(
           database,
           campaignId,

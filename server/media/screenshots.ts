@@ -10,6 +10,7 @@ import path from "node:path";
 import sharp from "sharp";
 import type { DatabaseSync } from "node:sqlite";
 import { runTransaction } from "../../db/transaction.ts";
+import { statement } from "../../db/statements.ts";
 import { PublicApiError } from "../http/errors.ts";
 import { getServerSettings } from "../administration/server-settings.ts";
 import { requireCampaignEdit } from "../campaigns/access.ts";
@@ -37,11 +38,10 @@ export function listScreenshots(
   userId: string,
   admin: boolean,
 ): Screenshot[] {
-  const rows = database
-    .prepare(
-      `SELECT DISTINCT s.id, s.original_name AS name, s.size, COALESCE(u.username, 'Deleted account') AS uploadedBy, s.created_at AS createdAt FROM screenshots s LEFT JOIN users u ON u.id=s.uploaded_by LEFT JOIN screenshot_references r ON r.screenshot_id=s.id LEFT JOIN campaigns c ON c.id=r.campaign_id LEFT JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=? WHERE ?=1 OR s.uploaded_by=? OR c.owner_id=? OR m.user_id=? ORDER BY s.created_at DESC`,
-    )
-    .all(userId, admin ? 1 : 0, userId, userId, userId) as Array<
+  const rows = statement(
+    database,
+    `SELECT DISTINCT s.id, s.original_name AS name, s.size, COALESCE(u.username, 'Deleted account') AS uploadedBy, s.created_at AS createdAt FROM screenshots s LEFT JOIN users u ON u.id=s.uploaded_by LEFT JOIN screenshot_references r ON r.screenshot_id=s.id LEFT JOIN campaigns c ON c.id=r.campaign_id LEFT JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=? WHERE ?=1 OR s.uploaded_by=? OR c.owner_id=? OR m.user_id=? ORDER BY s.created_at DESC`,
+  ).all(userId, admin ? 1 : 0, userId, userId, userId) as Array<
     Omit<Screenshot, "createdAt" | "url"> & { createdAt: number }
   >;
   return rows.map((row) => ({
@@ -108,16 +108,16 @@ export async function saveScreenshot(
       // A concurrent upload may have completed during the file write.
       if (hash && (reused = reusableToken(database, userId, hash))) return;
       const used = (
-        database
-          .prepare(
-            "SELECT COALESCE(SUM(size),0) AS size FROM screenshots WHERE uploaded_by=?",
-          )
-          .get(userId) as { size: number }
+        statement(
+          database,
+          "SELECT COALESCE(SUM(size),0) AS size FROM screenshots WHERE uploaded_by=?",
+        ).get(userId) as { size: number }
       ).size;
       const globalUsed = (
-        database
-          .prepare("SELECT COALESCE(SUM(size),0) AS size FROM screenshots")
-          .get() as { size: number }
+        statement(
+          database,
+          "SELECT COALESCE(SUM(size),0) AS size FROM screenshots",
+        ).get() as { size: number }
       ).size;
       if (used + bytes.length > quota)
         throw new PublicApiError(
@@ -129,23 +129,22 @@ export async function saveScreenshot(
           "The server screenshot storage quota has been reached.",
           413,
         );
-      database
-        .prepare(
-          "INSERT INTO screenshots (id,filename,original_name,mime_type,size,uploaded_by,created_at,content_hash) VALUES (?,?,?,?,?,?,?,?)",
-        )
-        .run(
-          id,
-          filename,
-          path.basename(file.name).slice(0, 160) || "screenshot",
-          "image/webp",
-          bytes.length,
-          userId,
-          now,
-          hash,
-        );
+      statement(
+        database,
+        "INSERT INTO screenshots (id,filename,original_name,mime_type,size,uploaded_by,created_at,content_hash) VALUES (?,?,?,?,?,?,?,?)",
+      ).run(
+        id,
+        filename,
+        path.basename(file.name).slice(0, 160) || "screenshot",
+        "image/webp",
+        bytes.length,
+        userId,
+        now,
+        hash,
+      );
     });
   } catch (error) {
-    database.prepare("DELETE FROM screenshots WHERE id = ?").run(id);
+    statement(database, "DELETE FROM screenshots WHERE id = ?").run(id);
     await unlink(path.join(directory, filename)).catch(() => undefined);
     throw error;
   }
@@ -168,11 +167,10 @@ export function screenshotFile(
   userId: string,
   admin: boolean,
 ) {
-  const row = database
-    .prepare(
-      `SELECT s.filename,s.mime_type AS mimeType FROM screenshots s WHERE s.id=? AND (?=1 OR s.uploaded_by=? OR EXISTS (SELECT 1 FROM screenshot_references r JOIN campaigns c ON c.id=r.campaign_id LEFT JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=? WHERE r.screenshot_id=s.id AND (c.owner_id=? OR m.user_id=?)))`,
-    )
-    .get(id, admin ? 1 : 0, userId, userId, userId, userId) as
+  const row = statement(
+    database,
+    `SELECT s.filename,s.mime_type AS mimeType FROM screenshots s WHERE s.id=? AND (?=1 OR s.uploaded_by=? OR EXISTS (SELECT 1 FROM screenshot_references r JOIN campaigns c ON c.id=r.campaign_id LEFT JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=? WHERE r.screenshot_id=s.id AND (c.owner_id=? OR m.user_id=?)))`,
+  ).get(id, admin ? 1 : 0, userId, userId, userId, userId) as
     { filename: string; mimeType: string } | undefined;
   if (!row) return null;
   return { path: screenshotPath(row.filename), mimeType: row.mimeType };
@@ -224,27 +222,26 @@ export async function deleteScreenshot(
   userId: string,
   admin: boolean,
 ): Promise<"deleted" | "referenced" | "missing"> {
-  const row = database
-    .prepare(
-      "SELECT filename FROM screenshots WHERE id=? AND (?=1 OR uploaded_by=?)",
-    )
-    .get(id, admin ? 1 : 0, userId) as { filename: string } | undefined;
+  const row = statement(
+    database,
+    "SELECT filename FROM screenshots WHERE id=? AND (?=1 OR uploaded_by=?)",
+  ).get(id, admin ? 1 : 0, userId) as { filename: string } | undefined;
   if (!row) return "missing";
   const references = (
-    database
-      .prepare(
-        "SELECT COUNT(*) AS count FROM screenshot_references WHERE screenshot_id=?",
-      )
-      .get(id) as { count: number }
+    statement(
+      database,
+      "SELECT COUNT(*) AS count FROM screenshot_references WHERE screenshot_id=?",
+    ).get(id) as { count: number }
   ).count;
   if (
     references > 0 ||
-    database
-      .prepare("SELECT 1 FROM combat_history WHERE before_state LIKE ? LIMIT 1")
-      .get(`%${id}%`)
+    statement(
+      database,
+      "SELECT 1 FROM combat_history WHERE before_state LIKE ? LIMIT 1",
+    ).get(`%${id}%`)
   )
     return "referenced";
-  database.prepare("DELETE FROM screenshots WHERE id=?").run(id);
+  statement(database, "DELETE FROM screenshots WHERE id=?").run(id);
   await unlink(screenshotPath(row.filename)).catch(() => undefined);
   return "deleted";
 }
@@ -260,18 +257,19 @@ export function syncScreenshotReferences(
   requireCampaignEdit(database, campaignId, actorUserId);
   runTransaction(database, () => {
     const ids = new Set(richText.flatMap(extractScreenshotIds));
-    const visible = database.prepare(
+    const visible = statement(
+      database,
       `SELECT s.id FROM screenshots s WHERE s.id=? AND (s.uploaded_by=? OR EXISTS (SELECT 1 FROM screenshot_references r JOIN campaigns c ON c.id=r.campaign_id LEFT JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=? WHERE r.screenshot_id=s.id AND (c.owner_id=? OR m.user_id=?))) LIMIT 1`,
     );
     const accessible = [...ids].filter((id) =>
       visible.get(id, actorUserId, actorUserId, actorUserId, actorUserId),
     );
-    database
-      .prepare(
-        "DELETE FROM screenshot_references WHERE campaign_id=? AND resource_type=? AND resource_id=?",
-      )
-      .run(campaignId, resourceType, resourceId);
-    const insert = database.prepare(
+    statement(
+      database,
+      "DELETE FROM screenshot_references WHERE campaign_id=? AND resource_type=? AND resource_id=?",
+    ).run(campaignId, resourceType, resourceId);
+    const insert = statement(
+      database,
       "INSERT INTO screenshot_references (screenshot_id,campaign_id,resource_type,resource_id,created_at) VALUES (?,?,?,?,?)",
     );
     for (const id of accessible)

@@ -7,29 +7,51 @@ import {
   requireCampaignRead,
 } from "../campaigns/access.ts";
 import { ResourceNotFoundError } from "../http/conflicts.ts";
-import { syncScreenshotReferences } from "../media/screenshots.ts";
 import type { Session } from "../../domain/types.ts";
+import { withTimestamps } from "../support/resource-persistence.ts";
 import {
-  index,
-  removeIndex,
-  assertUpdated,
-  changed,
-  withTimestamps,
-} from "./persistence.ts";
+  SESSION_RECORD,
+  assertRecordUpdated,
+  deleteContentRecord,
+  recordSaved,
+  type ContentRecordWrite,
+} from "./record-persistence.ts";
+
 type SessionRow = Omit<Session, "createdAt" | "updatedAt"> & {
   createdAt: number;
   updatedAt: number;
 };
+type SessionInput = Pick<
+  Session,
+  "title" | "date" | "notes" | "status" | "sortOrder"
+>;
+
+const SESSION_COLUMNS = `id, campaign_id AS campaignId, title, session_date AS date, notes,
+            status, sort_order AS sortOrder, revision,
+            created_at AS createdAt, updated_at AS updatedAt`;
+
 export function createSessionRepository(database: DatabaseSync) {
+  // The search entry keeps indexing the submitted notes, as before.
+  const write = (
+    campaignId: string,
+    actorUserId: string,
+    id: string,
+    input: SessionInput,
+    richText: string,
+  ): ContentRecordWrite => ({
+    campaignId,
+    actorUserId,
+    id,
+    search: { title: input.title, content: `${input.date} ${input.notes}` },
+    richText,
+  });
   return {
     listSessions(campaignId: string, actorUserId: string): Session[] {
       requireCampaignRead(database, campaignId, actorUserId);
       return (
         statement(
           database,
-          `SELECT id, campaign_id AS campaignId, title, session_date AS date, notes,
-                status, sort_order AS sortOrder, revision,
-                created_at AS createdAt, updated_at AS updatedAt
+          `SELECT ${SESSION_COLUMNS}
            FROM sessions WHERE campaign_id = ?
           ORDER BY session_date DESC, sort_order, id`,
         ).all(campaignId) as SessionRow[]
@@ -38,7 +60,7 @@ export function createSessionRepository(database: DatabaseSync) {
     createSession(
       campaignId: string,
       actorUserId: string,
-      input: Pick<Session, "title" | "date" | "notes" | "status" | "sortOrder">,
+      input: SessionInput,
     ): Session {
       requireCampaignEdit(database, campaignId, actorUserId);
       const safeText = sanitizeRichText(input.notes ?? "");
@@ -62,22 +84,11 @@ export function createSessionRepository(database: DatabaseSync) {
           now,
           now,
         );
-        changed(database, campaignId, actorUserId, "session", id, "created");
-        index(
+        recordSaved(
           database,
-          campaignId,
-          "session",
-          id,
-          input.title,
-          `${input.date} ${input.notes}`,
-        );
-        syncScreenshotReferences(
-          database,
-          campaignId,
-          actorUserId,
-          "session",
-          id,
-          safeText,
+          SESSION_RECORD,
+          "created",
+          write(campaignId, actorUserId, id, input, safeText),
         );
       });
       return getSession(database, id);
@@ -87,10 +98,11 @@ export function createSessionRepository(database: DatabaseSync) {
       actorUserId: string,
       id: string,
       expectedRevision: number,
-      input: Pick<Session, "title" | "date" | "notes" | "status" | "sortOrder">,
+      input: SessionInput,
     ): Session {
       requireCampaignEdit(database, campaignId, actorUserId);
       const safeText = sanitizeRichText(input.notes ?? "");
+      const change = write(campaignId, actorUserId, id, input, safeText);
       runTransaction(database, () => {
         const result = statement(
           database,
@@ -108,69 +120,43 @@ export function createSessionRepository(database: DatabaseSync) {
           campaignId,
           expectedRevision,
         );
-        assertUpdated(
+        assertRecordUpdated(
           database,
-          "sessions",
-          "session",
-          id,
+          SESSION_RECORD,
+          change,
           expectedRevision,
           result.changes,
-          campaignId,
         );
-        changed(database, campaignId, actorUserId, "session", id, "updated");
-        index(
-          database,
-          campaignId,
-          "session",
-          id,
-          input.title,
-          `${input.date} ${input.notes}`,
-        );
-        syncScreenshotReferences(
-          database,
-          campaignId,
-          actorUserId,
-          "session",
-          id,
-          safeText,
-        );
+        recordSaved(database, SESSION_RECORD, "updated", change);
       });
       return getSession(database, id);
     },
     deleteSession(campaignId: string, actorUserId: string, id: string): void {
       requireCampaignEdit(database, campaignId, actorUserId);
-      runTransaction(database, () => {
-        syncScreenshotReferences(
-          database,
-          campaignId,
-          actorUserId,
-          "session",
-          id,
-          "",
-        );
-        statement(
-          database,
-          `DELETE FROM screenshot_references
+      deleteContentRecord(
+        database,
+        SESSION_RECORD,
+        campaignId,
+        actorUserId,
+        id,
+        () => {
+          // Prepared encounters cascade with the session; release their images.
+          statement(
+            database,
+            `DELETE FROM screenshot_references
             WHERE campaign_id = ? AND resource_type = 'prepared_encounter'
               AND resource_id IN (SELECT id FROM prepared_encounters WHERE session_id = ?)`,
-        ).run(campaignId, id);
-        const result = statement(
-          database,
-          "DELETE FROM sessions WHERE id = ? AND campaign_id = ?",
-        ).run(id, campaignId);
-        if (!result.changes) throw new ResourceNotFoundError("session", id);
-        removeIndex(database, campaignId, "session", id);
-        changed(database, campaignId, actorUserId, "session", id, "deleted");
-      });
+          ).run(campaignId, id);
+        },
+      );
     },
   };
 }
+
 function getSession(database: DatabaseSync, id: string): Session {
   const row = statement(
     database,
-    `SELECT id, campaign_id AS campaignId, title, session_date AS date, notes,
-            status, sort_order AS sortOrder, revision,
-            created_at AS createdAt, updated_at AS updatedAt
+    `SELECT ${SESSION_COLUMNS}
        FROM sessions WHERE id = ?`,
   ).get(id) as SessionRow | undefined;
   if (!row) throw new ResourceNotFoundError("session", id);

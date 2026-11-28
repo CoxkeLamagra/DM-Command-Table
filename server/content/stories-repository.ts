@@ -7,20 +7,47 @@ import {
   requireCampaignRead,
 } from "../campaigns/access.ts";
 import { ResourceNotFoundError } from "../http/conflicts.ts";
-import { syncScreenshotReferences } from "../media/screenshots.ts";
 import type { StoryBeat } from "../../domain/types.ts";
+import { withTimestamps } from "../support/resource-persistence.ts";
 import {
-  index,
-  removeIndex,
-  assertUpdated,
-  changed,
-  withTimestamps,
-} from "./persistence.ts";
+  STORY_RECORD,
+  assertRecordUpdated,
+  deleteContentRecord,
+  recordSaved,
+  type ContentRecordWrite,
+} from "./record-persistence.ts";
+
 type StoryRow = Omit<StoryBeat, "sessionIds" | "createdAt" | "updatedAt"> & {
   createdAt: number;
   updatedAt: number;
 };
+type StoryInput = Pick<
+  StoryBeat,
+  "title" | "chapter" | "details" | "status" | "sortOrder" | "sessionIds"
+>;
+
+const STORY_COLUMNS = `id, campaign_id AS campaignId, title, chapter, details, status,
+            sort_order AS sortOrder, revision,
+            created_at AS createdAt, updated_at AS updatedAt`;
+
 export function createStoryRepository(database: DatabaseSync) {
+  // The search entry keeps indexing the submitted details, as before.
+  const write = (
+    campaignId: string,
+    actorUserId: string,
+    id: string,
+    input: StoryInput,
+    richText: string,
+  ): ContentRecordWrite => ({
+    campaignId,
+    actorUserId,
+    id,
+    search: {
+      title: input.title,
+      content: `${input.chapter} ${input.details}`,
+    },
+    richText,
+  });
   return {
     listStory(campaignId: string, actorUserId: string): StoryBeat[] {
       requireCampaignRead(database, campaignId, actorUserId);
@@ -45,10 +72,7 @@ export function createStoryRepository(database: DatabaseSync) {
     createStoryBeat(
       campaignId: string,
       actorUserId: string,
-      input: Pick<
-        StoryBeat,
-        "title" | "chapter" | "details" | "status" | "sortOrder" | "sessionIds"
-      >,
+      input: StoryInput,
     ): StoryBeat {
       requireCampaignEdit(database, campaignId, actorUserId);
       const safeText = sanitizeRichText(input.details ?? "");
@@ -73,22 +97,11 @@ export function createStoryRepository(database: DatabaseSync) {
           now,
         );
         replaceStoryLinks(database, campaignId, id, input.sessionIds);
-        changed(database, campaignId, actorUserId, "story_beat", id, "created");
-        index(
+        recordSaved(
           database,
-          campaignId,
-          "story",
-          id,
-          input.title,
-          `${input.chapter} ${input.details}`,
-        );
-        syncScreenshotReferences(
-          database,
-          campaignId,
-          actorUserId,
-          "story_beat",
-          id,
-          safeText,
+          STORY_RECORD,
+          "created",
+          write(campaignId, actorUserId, id, input, safeText),
         );
       });
       return getStory(database, id);
@@ -98,13 +111,11 @@ export function createStoryRepository(database: DatabaseSync) {
       actorUserId: string,
       id: string,
       expectedRevision: number,
-      input: Pick<
-        StoryBeat,
-        "title" | "chapter" | "details" | "status" | "sortOrder" | "sessionIds"
-      >,
+      input: StoryInput,
     ): StoryBeat {
       requireCampaignEdit(database, campaignId, actorUserId);
       const safeText = sanitizeRichText(input.details ?? "");
+      const change = write(campaignId, actorUserId, id, input, safeText);
       runTransaction(database, () => {
         const result = statement(
           database,
@@ -122,55 +133,21 @@ export function createStoryRepository(database: DatabaseSync) {
           campaignId,
           expectedRevision,
         );
-        assertUpdated(
+        assertRecordUpdated(
           database,
-          "story_beats",
-          "story beat",
-          id,
+          STORY_RECORD,
+          change,
           expectedRevision,
           result.changes,
-          campaignId,
         );
         replaceStoryLinks(database, campaignId, id, input.sessionIds);
-        changed(database, campaignId, actorUserId, "story_beat", id, "updated");
-        index(
-          database,
-          campaignId,
-          "story",
-          id,
-          input.title,
-          `${input.chapter} ${input.details}`,
-        );
-        syncScreenshotReferences(
-          database,
-          campaignId,
-          actorUserId,
-          "story_beat",
-          id,
-          safeText,
-        );
+        recordSaved(database, STORY_RECORD, "updated", change);
       });
       return getStory(database, id);
     },
     deleteStoryBeat(campaignId: string, actorUserId: string, id: string): void {
       requireCampaignEdit(database, campaignId, actorUserId);
-      runTransaction(database, () => {
-        syncScreenshotReferences(
-          database,
-          campaignId,
-          actorUserId,
-          "story_beat",
-          id,
-          "",
-        );
-        const result = statement(
-          database,
-          "DELETE FROM story_beats WHERE id = ? AND campaign_id = ?",
-        ).run(id, campaignId);
-        if (!result.changes) throw new ResourceNotFoundError("story beat", id);
-        removeIndex(database, campaignId, "story", id);
-        changed(database, campaignId, actorUserId, "story_beat", id, "deleted");
-      });
+      deleteContentRecord(database, STORY_RECORD, campaignId, actorUserId, id);
     },
   };
 }
@@ -203,9 +180,7 @@ function replaceStoryLinks(
 function getStory(database: DatabaseSync, id: string): StoryBeat {
   const row = statement(
     database,
-    `SELECT id, campaign_id AS campaignId, title, chapter, details, status,
-            sort_order AS sortOrder, revision,
-            created_at AS createdAt, updated_at AS updatedAt
+    `SELECT ${STORY_COLUMNS}
        FROM story_beats WHERE id = ?`,
   ).get(id) as StoryRow | undefined;
   if (!row) throw new ResourceNotFoundError("story beat", id);

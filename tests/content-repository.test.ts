@@ -171,3 +171,135 @@ test("story collection reads keep query count constant and links campaign-scoped
     database.close();
   }
 });
+
+test("player, session and story writes share audit, search and image bookkeeping", () => {
+  const { database, campaign, content } = fixture();
+  const image = "11111111-2222-4333-8444-555555555555";
+  database
+    .prepare(
+      "INSERT INTO screenshots (id,filename,original_name,mime_type,size,uploaded_by,created_at) VALUES (?,?,?,?,?,?,?)",
+    )
+    .run(image, `${image}.webp`, "map.png", "image/webp", 10, "owner", 1);
+  const html = `<p>Seen <img src="/api/screenshots/${image}" alt=""></p>`;
+  const audit = (id: string) =>
+    database
+      .prepare(
+        "SELECT resource_type AS type, action FROM audit_events WHERE resource_id = ? ORDER BY id",
+      )
+      .all(id)
+      .map((row) => ({ ...row }));
+  const search = (id: string) =>
+    database
+      .prepare(
+        "SELECT resource_type AS type, title, content FROM search_index WHERE resource_id = ?",
+      )
+      .all(id)
+      .map((row) => ({ ...row }));
+  const images = (id: string) =>
+    database
+      .prepare(
+        "SELECT resource_type AS type FROM screenshot_references WHERE resource_id = ?",
+      )
+      .all(id)
+      .map((row) => ({ ...row }));
+  const revision = () =>
+    (
+      database
+        .prepare("SELECT revision FROM campaigns WHERE id = ?")
+        .get(campaign.id) as { revision: number }
+    ).revision;
+
+  const startRevision = revision();
+  const player = content.createPlayer(campaign.id, "owner", {
+    name: "Minsc",
+    race: "Human",
+    className: "Ranger",
+    level: 5,
+    hitPoints: 45,
+    armorClass: 16,
+    notes: html,
+  });
+  const updatedPlayer = content.updatePlayer(
+    campaign.id,
+    "owner",
+    player.id,
+    1,
+    {
+      ...player,
+      name: "Minsc & Boo",
+      notes: "<p>No image</p>",
+    },
+  );
+  assert.equal(updatedPlayer.revision, 2);
+  assert.deepEqual(search(player.id), [
+    {
+      type: "player",
+      title: "Minsc & Boo",
+      content: "Human Ranger <p>No image</p>",
+    },
+  ]);
+  assert.deepEqual(images(player.id), []);
+
+  const session = content.createSession(campaign.id, "owner", {
+    title: "Arrival",
+    date: "2026-09-28",
+    notes: html,
+    status: "planned",
+    sortOrder: 0,
+  });
+  assert.deepEqual(images(session.id), [{ type: "session" }]);
+  assert.deepEqual(search(session.id), [
+    { type: "session", title: "Arrival", content: `2026-09-28 ${html}` },
+  ]);
+
+  const beat = content.createStoryBeat(campaign.id, "owner", {
+    title: "The reveal",
+    chapter: "I",
+    details: html,
+    status: "planned",
+    sortOrder: 0,
+    sessionIds: [session.id],
+  });
+  assert.deepEqual(images(beat.id), [{ type: "story_beat" }]);
+  assert.deepEqual(search(beat.id), [
+    { type: "story", title: "The reveal", content: `I ${html}` },
+  ]);
+  assert.throws(
+    () =>
+      content.updateStoryBeat(campaign.id, "owner", beat.id, 7, {
+        ...beat,
+        title: "Stale",
+      }),
+    (error: unknown) =>
+      error instanceof RevisionConflictError &&
+      error.resourceType === "story beat" &&
+      error.actualRevision === 1,
+  );
+
+  content.deletePlayer(campaign.id, "owner", player.id);
+  content.deleteStoryBeat(campaign.id, "owner", beat.id);
+  content.deleteSession(campaign.id, "owner", session.id);
+  for (const id of [player.id, session.id, beat.id]) {
+    assert.deepEqual(search(id), []);
+    assert.deepEqual(images(id), []);
+  }
+  assert.deepEqual(audit(player.id), [
+    { type: "player", action: "created" },
+    { type: "player", action: "updated" },
+    { type: "player", action: "deleted" },
+  ]);
+  assert.deepEqual(audit(session.id), [
+    { type: "session", action: "created" },
+    { type: "session", action: "deleted" },
+  ]);
+  assert.deepEqual(audit(beat.id), [
+    { type: "story_beat", action: "created" },
+    { type: "story_beat", action: "deleted" },
+  ]);
+  assert.equal(revision(), startRevision + 7);
+  assert.throws(
+    () => content.deletePlayer(campaign.id, "owner", player.id),
+    /player .* was not found/,
+  );
+  database.close();
+});
