@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useRecordFocus } from "@/features/shared/use-record-focus";
 import { SaveStatus } from "@/features/shared/save-status";
-import { reconcileSaved } from "@/features/encounters/drafts";
+import { reconcileSaved } from "@/features/shared/draft-state";
 import { useDraftRecovery, DraftAccount } from "../shared/draft-recovery";
 import { draftKey, readDraft } from "../shared/draft-storage";
 import { useContext } from "react";

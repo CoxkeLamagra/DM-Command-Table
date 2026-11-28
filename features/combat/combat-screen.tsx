@@ -9,12 +9,7 @@ import {
 } from "../../domain/combat";
 
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import {
-  applyHitPointChange,
-  emptyRuntime,
-  runtimeForSnapshot,
-  snapshotMonster,
-} from "@/domain/combat-runtime";
+import { applyHitPointChange, emptyRuntime } from "@/domain/combat-runtime";
 import { SaveStatus } from "@/features/shared/save-status";
 import { useUnsavedChanges } from "@/features/shared/unsaved-changes";
 import { Tabs } from "radix-ui";
@@ -48,6 +43,7 @@ import {
 import type { Combat, Combatant, MonsterSummary, Player } from "@/domain/types";
 
 import { combatantSummary } from "./combatant-summary";
+import { displayName, selectionAdditions, turnOrder } from "./combat-roster";
 import { CombatantEditor } from "@/features/combat/combatant-editor";
 export function CombatScreen({
   campaignId,
@@ -127,15 +123,7 @@ export function CombatScreen({
       error instanceof Error ? error.message : "Combat update failed.",
     );
   }
-  const ordered = useMemo(
-    () =>
-      combat
-        ? [...combat.combatants].sort(
-            (a, b) => b.initiative - a.initiative || a.sortOrder - b.sortOrder,
-          )
-        : [],
-    [combat],
-  );
+  const ordered = useMemo(() => turnOrder(combat), [combat]);
   const active = ordered[combat?.turn ?? 0];
   const selected =
     ordered.find(({ id }) => id === selectedId) ?? active ?? ordered[0];
@@ -305,79 +293,7 @@ export function CombatScreen({
         report(error);
         return;
       }
-      const additions: Combatant[] = [];
-      for (const player of players.filter(
-        ({ id }) =>
-          selection.playerIds.includes(id) &&
-          !combat.combatants.some((item) => item.playerId === id),
-      )) {
-        const hp = player.hitPoints ?? 10;
-        additions.push({
-          ...makeCombatant(
-            player.name,
-            player.kind ?? "player",
-            combat.combatants.length + additions.length,
-            hp,
-            player.armorClass ?? 10,
-            player.id,
-            null,
-            null,
-          ),
-          notes: player.notes,
-        });
-      }
-      for (const selectedMonster of selection.monsters) {
-        const monster = details.find(({ id }) => id === selectedMonster.id);
-        if (!monster) continue;
-        const quantity = selectedMonster.quantity;
-        for (let copy = 0; copy < quantity; copy++) {
-          const numbers = [...combat.combatants, ...additions]
-            .filter((item) => item.monsterId === monster.id)
-            .map(({ displayNumber }) => displayNumber ?? 0);
-          additions.push(
-            makeCombatant(
-              monster.name,
-              "monster",
-              combat.combatants.length + additions.length,
-              monster.hitPoints,
-              monster.armorClass,
-              null,
-              monster.id,
-              Math.max(0, ...numbers) + 1,
-              snapshotMonster(monster),
-            ),
-          );
-        }
-      }
-      if (selection.singleUse) {
-        const value = selection.singleUse;
-        const number =
-          value.kind === "player"
-            ? null
-            : Math.max(
-                0,
-                ...[...combat.combatants, ...additions]
-                  .filter(
-                    (item) =>
-                      item.kind === value.kind &&
-                      !item.monsterId &&
-                      !item.playerId,
-                  )
-                  .map((item) => item.displayNumber ?? 0),
-              ) + 1;
-        additions.push(
-          makeCombatant(
-            value.name,
-            value.kind,
-            combat.combatants.length + additions.length,
-            value.hitPoints,
-            value.armorClass,
-            null,
-            null,
-            number,
-          ),
-        );
-      }
+      const additions = selectionAdditions(combat, players, details, selection);
       if (additions.length) {
         setCombat({
           ...combat,
@@ -726,39 +642,6 @@ export function CombatScreen({
   );
 }
 
-function makeCombatant(
-  name: string,
-  kind: Combatant["kind"],
-  sortOrder: number,
-  hp: number,
-  ac: number,
-  playerId: string | null,
-  monsterId: string | null,
-  displayNumber: number | null,
-  snapshot: Combatant["snapshot"] = null,
-): Combatant {
-  return {
-    id: crypto.randomUUID(),
-    playerId,
-    monsterId,
-    name,
-    displayNumber,
-    kind,
-    notes: "",
-    initiative: 10,
-    hitPoints: hp,
-    maximumHitPoints: hp,
-    armorClass: ac,
-    sortOrder,
-    conditions: [],
-    snapshot,
-    runtime: snapshot ? runtimeForSnapshot(snapshot) : emptyRuntime(),
-    revision: 1,
-  };
-}
-function displayName(item: Combatant) {
-  return `${item.name}${item.kind !== "player" && item.displayNumber ? ` #${item.displayNumber}` : ""}`;
-}
 function combatantKindBackground(kind: Combatant["kind"]) {
   return kind === "player"
     ? "bg-emerald-500/10"

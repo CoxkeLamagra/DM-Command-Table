@@ -16,7 +16,7 @@ import { useRecordFocus } from "@/features/shared/use-record-focus";
 import { SaveStatus } from "@/features/shared/save-status";
 import { useDraftRecovery } from "../shared/draft-recovery";
 import { useUnsavedChanges } from "@/features/shared/unsaved-changes";
-import { reconcileSaved } from "@/features/encounters/drafts";
+import { reconcileSaved } from "@/features/shared/draft-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -55,15 +55,17 @@ export function StoryScreen({
   const [story, setStory] = useState<StoryBeat[]>([]);
   const [persisted, setPersisted] = useState<StoryBeat[]>([]);
   const [savingId, setSavingId] = useState<string | null>(null);
-  const dirtyIds = new Set(
-    story
-      .filter(
-        (item) =>
-          JSON.stringify(item) !==
-          JSON.stringify(persisted.find(({ id }) => id === item.id)),
-      )
-      .map(({ id }) => id),
-  );
+  // Compare each beat with its saved copy once per change, not per render.
+  const dirtyIds = useMemo(() => {
+    const saved = new Map(persisted.map((item) => [item.id, item]));
+    return new Set(
+      story
+        .filter(
+          (item) => JSON.stringify(item) !== JSON.stringify(saved.get(item.id)),
+        )
+        .map(({ id }) => id),
+    );
+  }, [story, persisted]);
   useUnsavedChanges(dirtyIds.size > 0);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [expanded, setExpanded] = useState<Set<string>>(

@@ -4,23 +4,23 @@ The application uses Next.js 16, React 19, TypeScript, Tailwind/shadcn component
 
 ## Source ownership
 
-| Directory              | Responsibility                                                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `app/`                 | Pages and thin HTTP adapters                                                                                                         |
-| `components/`, `lib/`  | Shared UI primitives, styling helpers and application version                                                                        |
-| `features/`            | Workspace, section screens, editors and local drafts                                                                                 |
-| `features/shared/api/` | Focused identity, campaign, content, preparation, Bestiary, combat, administration and media clients with shared transport/errors    |
-| `domain/`              | Record types, combat rules/resources, prepared preview, limits, drafts and planning                                                  |
-| `server/api/`          | Declarative route table (`routes.ts`), route matching and per-resource handlers                                                      |
-| `server/content/`      | Player, Session and Story repositories, composed through a small facade with shared indexing, audit, timestamps and revision helpers |
-| `server/`              | Campaign access/copies/packages, Bestiary, encounters, identity, administration, media and security                                  |
-| `db/`                  | Supported SQLite schema, connections, prepared statements and transactions                                                           |
-| `scripts/`             | Build/start, packaging, shared storage resolution, backup/restore/maintenance and output cleanup                                     |
-| `deploy/debian-13/`    | Fresh installer, guarded resume, systemd/Nginx and independent GUI update broker/build/deployment                                    |
-| `tests/`               | Unit/API, browser, package, deployment and installer regressions                                                                     |
-| `vendor/`              | Required upstream stylesheet/license                                                                                                 |
+| Directory              | Responsibility                                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`                 | Pages and thin HTTP adapters                                                                                                      |
+| `components/`, `lib/`  | Shared UI primitives, styling helpers and application version                                                                     |
+| `features/`            | Workspace, section screens, editors and local drafts                                                                              |
+| `features/shared/api/` | Focused identity, campaign, content, preparation, Bestiary, combat, administration and media clients with shared transport/errors |
+| `domain/`              | Record types, combat rules/resources, prepared preview, limits, drafts and planning                                               |
+| `server/api/`          | Declarative route table (`routes.ts`), route matching and per-resource handlers                                                   |
+| `server/content/`      | Player, Session and Story repositories, composed through a small facade; `record-persistence.ts` owns their shared write steps    |
+| `server/`              | Campaign access/copies/packages, Bestiary, encounters, identity, administration, media and security                               |
+| `db/`                  | Supported SQLite schema, connections, prepared statements and transactions                                                        |
+| `scripts/`             | Build/start, packaging, shared storage resolution, backup/restore/maintenance and output cleanup                                  |
+| `deploy/debian-13/`    | Fresh installer, guarded resume, systemd/Nginx and independent GUI update broker/build/deployment                                 |
+| `tests/`               | Unit/API, browser, package, deployment and installer regressions                                                                  |
+| `vendor/`              | Required upstream stylesheet/license                                                                                              |
 
-The content and encounter facades compose repositories without owning their SQL. `server/encounters/prepared-repository.ts` owns prepared encounters; `combat-repository.ts` owns authorized save/undo commands; `combat-storage.ts` owns live-state reads, combatant replacement and history pruning. `server/support/resource-persistence.ts` shares indexing, revision checking, campaign timestamps and audit events. Browser transport handles timeouts, connectivity, conflicts and mutation broadcasts. UI drafts are scoped to account/campaign, survive in-flight saves and reconcile revisions. Navigation supports addressable records and responsive sidebar state.
+The content and encounter facades compose repositories without owning their SQL. Each content repository keeps its own SQL and passes a record kind (`PLAYER_RECORD`, `SESSION_RECORD`, `STORY_RECORD`) to `server/content/record-persistence.ts`, which runs the steps every write shares: the revision-conflict check, campaign revision and audit event, search entry and screenshot references, and the delete sequence. `server/encounters/prepared-repository.ts` owns prepared encounters; `combat-repository.ts` owns authorized save/undo commands; `combat-storage.ts` owns live-state reads, combatant replacement and history pruning. `server/support/resource-persistence.ts` shares indexing, revision checking, campaign timestamps and audit events. Browser transport handles timeouts, connectivity, conflicts and mutation broadcasts. UI drafts are scoped to account/campaign, survive in-flight saves and reconcile revisions. Navigation supports addressable records and responsive sidebar state.
 
 ## Persistence and authorization
 
@@ -28,7 +28,7 @@ SQLite stores accounts, current-format password hashes, sessions, campaign owner
 
 WAL, foreign keys and bounded busy timeouts are enabled. A connection-scoped LRU holds up to 256 prepared statements; bindings, data and authorization are evaluated afresh. Immediate transactions and nested savepoints protect compound writes. Session/preparation saves, bulk deletion and auth budget charging are atomic. Expected revisions reject stale writes rather than silently overwriting.
 
-`server/content/persistence.ts` shares search indexing, campaign revision/audit updates and timestamps. Search entries live in the FTS5 `search_index` table, whose campaign/type/record columns are unindexed; `search_index_rows` (migration 4) maps each record to its FTS rowid so `server/support/search-index.ts` replaces or removes one entry without scanning the whole index. Screenshot references change in the same transactions as content. Rich text is sanitized on writes, rendering and paste. Media access checks authorization even for conditional reads.
+`server/support/resource-persistence.ts` shares search indexing, revision-conflict errors, campaign revision/audit updates and timestamps for content, encounter and Bestiary repositories. Search entries live in the FTS5 `search_index` table, whose campaign/type/record columns are unindexed; `search_index_rows` (migration 4) maps each record to its FTS rowid so `server/support/search-index.ts` replaces or removes one entry without scanning the whole index. Screenshot references change in the same transactions as content. Rich text is sanitized on writes, rendering and paste. Media access checks authorization even for conditional reads.
 
 ## Combat and preparation
 
@@ -46,7 +46,7 @@ Build creates `.next/standalone` plus static/public assets. Packaging copies the
 
 ## Catalogue and deployment
 
-The import window connects automatically to the fixed catalogue origin, without cookies/referrers. Index/record validation, download limits, source caching and cancellation bound remote work. Null ability sections and choice creature types are supported. Imports create local campaign records; local JSON works when remote requests fail.
+The import window searches the server's local 5etools copy (`server/bestiary/fiveetools-source.ts`) by default and falls back to the fixed dnd5e.lamagra.link origin, fetched without cookies/referrers. Both sources match queries with `domain/catalogue-search.ts` (same identity, minimum length and 50-result limit). The local index precomputes each monster's search text when `data/bestiary` changes, and each cached bestiary file builds a name/source lookup table on first use, so a search does not rescan whole books. Index/record validation, download limits, source caching and cancellation bound remote work. Null ability sections and choice creature types are supported. Imports create local campaign records.
 
 The Debian installer provisions prerequisites as root, builds as `dmct-build`, deploys verified root-owned code and gives `dmct` write access only to application data. Shared pnpm is publicly executable; tokens remain root-only. Resume accepts only pre-deployment failures without data deletion. Runtime-user readiness checks confirm direct/proxy health, protected endpoints and updater access before token output.
 
@@ -80,7 +80,7 @@ API routes share one decoded segment representation across dispatch, persistent 
 
 `use-prepared-encounters.ts` owns prepared draft recovery, asynchronous persistence, ordering, selection and load-preview state; `prepared-encounters.tsx` renders the cards and header actions. A memoized monster index is shared with encounter summaries and row rendering. Summaries build at most five preview names, reuse that index, and skip unchanged records. Ordering is memoized by encounter data.
 
-Combat detail rendering composes `hit-point-controls.tsx`, `conditions-editor.tsx`, `runtime-controls.tsx` and the local monster stat block. HP and condition form state stays with its editor; the domain combat runtime remains the single HP adjustment implementation. The unused older HP helper and its test have been removed.
+`features/combat/combat-roster.ts` holds the Combat screen's pure roster rules (turn order, display names and the combatants a picker selection adds) with unit tests. Combat detail rendering composes `hit-point-controls.tsx`, `conditions-editor.tsx`, `runtime-controls.tsx` and the local monster stat block. HP and condition form state stays with its editor; the domain combat runtime remains the single HP adjustment implementation. The unused older HP helper and its test have been removed.
 
 Transactions read SQLite page usage before/after writes and fetch filesystem capacity only for growing transactions. Administration still obtains complete main/WAL/free-space metrics on request. Quota and reorder SQL use the per-connection statement cache. Prepared writes validate each distinct Bestiary reference once and sanitize notes once at persistence; routes validate shape without repeating sanitization.
 
