@@ -18,6 +18,9 @@ export function useSync(
   const checking = useRef(false);
   const activeCampaign = useRef(campaignId);
   const knownRevision = useRef(revision ?? 0);
+  // Bumped by every save from this browser, so a revision check that was
+  // already in flight cannot report our own save as someone else's change.
+  const localSaves = useRef(0);
 
   useEffect(() => {
     activeCampaign.current = campaignId;
@@ -38,12 +41,16 @@ export function useSync(
     )
       return;
     checking.current = true;
+    const savesBefore = localSaves.current;
     try {
       const campaign = await getCampaign(campaignId);
       if (activeCampaign.current !== campaignId) return;
       setOnline(true);
       setAccessError(null);
-      if (campaign.revision > knownRevision.current) {
+      if (
+        campaign.revision > knownRevision.current &&
+        localSaves.current === savesBefore
+      ) {
         setUpdatesAvailable(true);
       }
     } catch (error) {
@@ -81,7 +88,8 @@ export function useSync(
       if (detail.source === "remote") {
         setUpdatesAvailable(true);
         void checkRevision();
-      } else
+      } else {
+        localSaves.current++;
         void (async () => {
           try {
             const campaign = await getCampaign(campaignId);
@@ -91,6 +99,7 @@ export function useSync(
             setOnline(false);
           }
         })();
+      }
     };
     const conflictListener = () => {
       setConflict(true);

@@ -208,6 +208,16 @@ database
     "INSERT INTO users(id,display_name,username,password_hash,is_admin,created_at,updated_at) VALUES(?,'Security tester','browser-security',?,0,?,?)",
   )
   .run(crypto.randomUUID(), await hashPassword("browser-test-pass"), now, now);
+// Rich-text regression user, kept off browser-test's per-username login budget.
+const richTextUser = crypto.randomUUID();
+database
+  .prepare(
+    "INSERT INTO users(id,display_name,username,password_hash,is_admin,created_at,updated_at) VALUES(?,'Rich text tester','browser-richtext',?,0,?,?)",
+  )
+  .run(richTextUser, await hashPassword("browser-test-pass"), now, now);
+createCampaignRepository(database).create(richTextUser, {
+  name: "Rich text campaign",
+});
 database.close();
 const child = spawn(process.execPath, [".next/standalone/server.js"], {
   stdio: "inherit",
