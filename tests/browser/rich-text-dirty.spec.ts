@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 async function login(page: Page) {
   await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("browser-test");
+  await page.getByLabel("Username", { exact: true }).fill("browser-richtext");
   await page.getByLabel("Password", { exact: true }).fill("browser-test-pass");
   await page.locator('form button[type="submit"]').click();
 }
