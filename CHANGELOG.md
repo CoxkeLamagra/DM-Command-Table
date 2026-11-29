@@ -2,6 +2,12 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.5.2 — 2026-11-29
+
+- Fix the **Unsaved … draft available** banner and the "You have unsaved changes" prompt appearing when nothing was edited. Clicking into saved notes that contain a line break or colour and clicking away counted as an edit, because the server stores the HTML slightly differently from how the browser writes it (`<br />` versus `<br>`). Notes editors now compare both in the same form, so only real edits count. This affects Campaign notes, Players/NPCs, Sessions, Story, prepared encounters and Combat.
+- A background update check that overlapped your own save no longer shows **Campaign updates available**.
+- API routes, data formats, the database schema (version 4) and the update helpers are unchanged; no `install-gui-updater` run is needed.
+
 ## 12.5.1 — 2026-11-28
 
 - Refactor without changing behaviour: Players/NPCs, Sessions and Story share one save and delete path for revision checks, audit events, search entries and image references, and image-reference queries reuse cached SQL statements.
