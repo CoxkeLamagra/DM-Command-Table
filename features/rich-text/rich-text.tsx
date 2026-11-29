@@ -173,7 +173,10 @@ export function RichTextEditor({
           const safe = sanitizeRichText(event.currentTarget.innerHTML);
           if (safe !== event.currentTarget.innerHTML)
             event.currentTarget.innerHTML = safe;
-          if (safe !== value) onChange(safe);
+          // Compare in the browser's own HTML form: the server stores `<br />`
+          // and `color:#abc` where the browser writes `<br>` and `color: …;`,
+          // so a raw comparison marks untouched saved text as edited.
+          if (safe !== sanitizeRichText(editableHtml(value))) onChange(safe);
         }}
       />
     </div>
