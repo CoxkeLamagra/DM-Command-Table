@@ -106,7 +106,7 @@ function installFixture(mode: string) {
   stub(
     "git",
     preamble +
-      `if(args[0]==='rev-parse')console.log('a'.repeat(40));if(args[0]==='clone'){const source=args.at(-1);fs.mkdirSync(source,{recursive:true});fs.cpSync(${JSON.stringify(path.resolve("deploy"))},source+'/deploy',{recursive:true});fs.cpSync(${JSON.stringify(path.resolve("scripts"))},source+'/scripts',{recursive:true});fs.writeFileSync(source+'/deploy/debian-13/install-gui-updater','#!/bin/bash\\necho updater-enabled >> '+root+'/commands\\n');}`,
+      `fs.appendFileSync(root+'/commands','git '+args.join(' ')+'\\n');if(args[0]==='rev-parse')console.log('a'.repeat(40));if(args[0]==='clone'&&args.some(a=>a.includes('/5etools-mirror-3/'))){const target=args.at(-1),data=args.at(-2).includes('5etools-src');fs.mkdirSync(target+(data?'/data/bestiary':'/bestiary/tokens'),{recursive:true});if(data)fs.writeFileSync(target+'/data/bestiary/index.json','{}');process.exit(0);}if(args[0]==='clone'){const source=args.at(-1);fs.mkdirSync(source,{recursive:true});fs.cpSync(${JSON.stringify(path.resolve("deploy"))},source+'/deploy',{recursive:true});fs.cpSync(${JSON.stringify(path.resolve("scripts"))},source+'/scripts',{recursive:true});fs.writeFileSync(source+'/deploy/debian-13/install-gui-updater','#!/bin/bash\\necho updater-enabled >> '+root+'/commands\\n');}`,
   );
   stub(
     "node",
@@ -142,6 +142,7 @@ function installFixture(mode: string) {
     .replaceAll("/etc/systemd/system", root + "/etc/systemd/system")
     .replaceAll("/etc/nginx", root + "/etc/nginx")
     .replaceAll("/etc/apt", root + "/etc/apt")
+    .replaceAll("/opt/5etools-", root + "/opt/5etools-")
     .replaceAll("/usr/lib/node_modules", root + "/usr/lib/node_modules")
     .replaceAll(
       "PATH=/usr/sbin:/usr/bin:/sbin:/bin",
@@ -153,6 +154,10 @@ function installFixture(mode: string) {
       root + "/bin/" + executable,
     );
   writeFileSync(root + "/installer", script);
+  if (mode === "existing-5etools") {
+    mkdirSync(root + "/opt/5etools-src/data/bestiary", { recursive: true });
+    writeFileSync(root + "/opt/5etools-src/data/bestiary/index.json", "{}");
+  }
   if (mode === "existing") {
     mkdirSync(root + "/var/lib/dm-command-table");
     writeFileSync(root + "/var/lib/dm-command-table/keep", "original data");
@@ -166,7 +171,11 @@ function installFixture(mode: string) {
         NODE_ENV: "production",
       },
     });
-  return { root, result: run(), run };
+  return {
+    root,
+    result: run(mode === "without-5etools" ? ["--without-5etools"] : []),
+    run,
+  };
 }
 
 test("fresh installer provisions services and returns a protected token that registers the first administrator", async () => {
@@ -200,6 +209,22 @@ test("fresh installer provisions services and returns a protected token that reg
     assert.match(commands, /apt install.*chromium/);
     assert.match(commands, /pnpm install --frozen-lockfile --prod=false/);
     assert.match(commands, /pnpm verify[\s\S]*pnpm test:browser/);
+    assert.match(
+      commands,
+      /git clone --depth 1 https:\/\/github.com\/5etools-mirror-3\/5etools-src.git [^\n]*\/opt\/5etools-src.partial\n[\s\S]*git clone --depth 1 --filter=blob:none --sparse https:\/\/github.com\/5etools-mirror-3\/5etools-img.git [^\n]*\/opt\/5etools-img.partial\ngit -C [^\n]*\/opt\/5etools-img.partial sparse-checkout set bestiary\/tokens\n[\s\S]*pnpm install/,
+    );
+    assert.equal(
+      realpathSync(f.root + "/opt/5etools-src/img"),
+      f.root + "/opt/5etools-img",
+    );
+    assert.equal(
+      statSync(f.root + "/opt/5etools-img/bestiary/tokens").isDirectory(),
+      true,
+    );
+    assert.match(
+      f.result.stdout,
+      /Import monsters searches the local 5etools copy/,
+    );
     assert.match(
       commands,
       /updater-enabled[\s\S]*enable --now nginx.service dm-command-table.service dm-command-table-backup.timer[\s\S]*readiness-check[\s\S]*start dm-command-table-backup.service/,
@@ -276,6 +301,36 @@ for (const mode of ["existing", "build-failure", "health-failure"]) {
     }
   });
 }
+
+test("installer keeps an existing 5etools copy and can skip it entirely", () => {
+  const kept = installFixture("existing-5etools");
+  const skipped = installFixture("without-5etools");
+  try {
+    assert.equal(kept.result.status, 0, kept.result.stderr);
+    assert.match(
+      kept.result.stdout,
+      /Keeping the existing .*\/opt\/5etools-src\./,
+    );
+    const keptCommands = readFileSync(kept.root + "/commands", "utf8");
+    assert.doesNotMatch(keptCommands, /5etools-src.git/);
+    assert.match(keptCommands, /5etools-img.git/);
+    assert.equal(
+      realpathSync(kept.root + "/opt/5etools-src/img"),
+      kept.root + "/opt/5etools-img",
+    );
+    assert.equal(skipped.result.status, 0, skipped.result.stderr);
+    assert.doesNotMatch(
+      readFileSync(skipped.root + "/commands", "utf8"),
+      /5etools/,
+    );
+    assert.throws(() => statSync(skipped.root + "/opt/5etools-src"));
+    assert.doesNotMatch(skipped.result.stdout, /local 5etools copy/);
+    assert.match(skipped.result.stdout, /Initial install token: [a-f0-9]{64}/);
+  } finally {
+    rmSync(kept.root, { recursive: true, force: true });
+    rmSync(skipped.root, { recursive: true, force: true });
+  }
+});
 
 test("installation probe exercises real HTTP and updater sockets and rejects unhealthy boundaries", async () => {
   const root = mkdtempSync(path.join(tmpdir(), "dmct-install-probe-"));

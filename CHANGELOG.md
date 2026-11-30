@@ -2,6 +2,13 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.5.3 — 2026-11-30
+
+- The Debian 13 LXC installer now sets up the local 5etools copy that **Bestiary → Import monsters** searches: a shallow clone of 5etools-src in `/opt/5etools-src` and a sparse, shallow clone of the 5etools monster tokens in `/opt/5etools-img`, linked as `img/`. Both are root-owned and readable by the application, and **Administration → Update application → 5etools bestiary and tokens** can update them straight away. An existing `/opt/5etools-src` or `/opt/5etools-img` is kept. `--without-5etools` skips this step (about 1.7 GiB of disk); Import monsters then uses dnd5e.lamagra.link.
+- The installer's options can now be given in any order.
+- The recommended LXC disk size is now 16 GiB to make room for the 5etools copy.
+- Application code, API routes, data formats, the database schema (version 4) and the update helpers are unchanged; existing installations need no `install-gui-updater` run.
+
 ## 12.5.2 — 2026-11-29
 
 - Fix the **Unsaved … draft available** banner and the "You have unsaved changes" prompt appearing when nothing was edited. Clicking into saved notes that contain a line break or colour and clicking away counted as an edit, because the server stores the HTML slightly differently from how the browser writes it (`<br />` versus `<br>`). Notes editors now compare both in the same form, so only real edits count. This affects Campaign notes, Players/NPCs, Sessions, Story, prepared encounters and Combat.

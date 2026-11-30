@@ -1,23 +1,23 @@
 # DM Command Table
 
-DM Command Table is a self-hosted workspace for preparing and running tabletop RPG campaigns. The current release is **12.5.2**. The repository and release history start at **v11**; the v11 SQLite baseline is the supported data format. Existing supported v11/v12 accounts and campaign data are retained; v12.3 applies schema migration 4 automatically on first start (v12.1 added migration 3), including during Administration → Update application. Back up before updating; downgrading requires the previous runtime and its matching pre-update backup.
+DM Command Table is a self-hosted workspace for preparing and running tabletop RPG campaigns. The current release is **12.5.3**. The repository and release history start at **v11**; the v11 SQLite baseline is the supported data format. Existing supported v11/v12 accounts and campaign data are retained; v12.3 applies schema migration 4 automatically on first start (v12.1 added migration 3), including during Administration → Update application. Back up before updating; downgrading requires the previous runtime and its matching pre-update backup.
 
 Accounts, campaigns, Players/NPCs, Bestiary records, Stories/Sessions, prepared encounters, combat, search, screenshots and backups live on your server. Bundled libraries support offline operation. Import monsters searches a local 5etools copy on the server (`/opt/5etools-src`) by default and falls back to `dnd5e.lamagra.link`. Debian GUI updates contact GitHub and package registries only when you start an update.
 
 ## Fresh Debian 13 LXC
 
-Use a dedicated amd64/arm64 container with systemd, networking, at least 2 CPU cores, 4 GiB RAM and 12 GiB disk plus data/backup space. Run as root:
+Use a dedicated amd64/arm64 container with systemd, networking, at least 2 CPU cores, 4 GiB RAM and 16 GiB disk plus data/backup space. Run as root:
 
 ```bash
 set -euo pipefail
 apt-get update
 apt-get install -y ca-certificates curl
-curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.5.2/deploy/debian-13/install-dm-command-table \
+curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.5.3/deploy/debian-13/install-dm-command-table \
   -o /root/install-dm-command-table
 bash /root/install-dm-command-table
 ```
 
-The script installs prerequisites, tests/builds the application, configures Nginx and scheduled backups, and enables automatic GUI updates. On completion it prints an **initial install token** in the LXC console. Open `http://<LXC-IP>/`, choose **Register**, and enter that token to create the first administrator. Public registration then closes automatically.
+The script installs prerequisites, clones the local 5etools bestiary and monster tokens to `/opt/5etools-src` (about 1.7 GiB; skip with `--without-5etools`), tests/builds the application, configures Nginx and scheduled backups, and enables automatic GUI updates. On completion it prints an **initial install token** in the LXC console. Open `http://<LXC-IP>/`, choose **Register**, and enter that token to create the first administrator. Public registration then closes automatically.
 
 For a failed installation before runtime deployment, run the corrected script with `--resume`; it accepts only empty runtime/data paths and matching installer accounts, preserving prior build checkouts. Existing configured applications use **Administration → Update application**. See the [complete LXC guide](docs/debian-13-lxc.md) for prerequisites, HTTPS, manual installation and recovery. [Docker](docs/docker.md) is also supported.
 
