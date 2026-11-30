@@ -1,12 +1,80 @@
 # DM Command Table
 
-DM Command Table is a self-hosted workspace for preparing and running tabletop RPG campaigns. The current release is **12.5.3**. The repository and release history start at **v11**; the v11 SQLite baseline is the supported data format. Existing supported v11/v12 accounts and campaign data are retained; v12.3 applies schema migration 4 automatically on first start (v12.1 added migration 3), including during Administration → Update application. Back up before updating; downgrading requires the previous runtime and its matching pre-update backup.
+DM Command Table is a self-hosted web application for Dungeon Masters. It keeps everything you need to prepare and run a tabletop RPG campaign in one place: campaign notes, story arcs, session plans, your players and NPCs, a monster bestiary, prepared encounters and a live combat tracker. It is built around D&D 5e, and can import monsters from 5etools data.
 
-Accounts, campaigns, Players/NPCs, Bestiary records, Stories/Sessions, prepared encounters, combat, search, screenshots and backups live on your server. Bundled libraries support offline operation. Import monsters searches a local 5etools copy on the server (`/opt/5etools-src`) by default and falls back to `dnd5e.lamagra.link`. Debian GUI updates contact GitHub and package registries only when you start an update.
+You run it on your own server, typically a small Debian LXC container on your home network, and use it from any browser. Your accounts and campaign data stay on that server; nothing is stored in the cloud.
 
-## Fresh Debian 13 LXC
+Current release: **12.5.3**. See the [Changelog](CHANGELOG.md).
 
-Use a dedicated amd64/arm64 container with systemd, networking, at least 2 CPU cores, 4 GiB RAM and 16 GiB disk plus data/backup space. Run as root:
+## What you can do with it
+
+The application is organised into sections in the sidebar.
+
+| Section            | What it is for                                                                                                                                                                                                                                                                                            |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Campaign**       | Campaign name and general notes, a timeline built from your sessions, and a shortcut to continue the active session or prepare the next planned one. Campaign actions cover sharing, copying, templates, import/export, archiving and deletion.                                                           |
+| **Story**          | Story beats grouped by chapter, each marked Planned, Active now or Happened, and linked to the sessions where they play out.                                                                                                                                                                              |
+| **Sessions**       | Dated preparation and recap notes for each session, plus any number of prepared encounters. The session play view puts notes, linked story beats, prepared encounters and the Player/NPC roster side by side at the table.                                                                                |
+| **Players / NPCs** | Reusable Player and NPC records with race, class, level, HP, AC and notes, ready to add to encounters without retyping.                                                                                                                                                                                   |
+| **Bestiary**       | The campaign's monsters, each with a visual stat block (AC, HP, speed, abilities, traits, actions, spellcasting) and token image. Create monsters by hand or import them from 5etools data, then edit every field.                                                                                        |
+| **Combat**         | The live encounter tracker: initiative and turn order, rounds, HP with damage/heal/undo, temporary HP, conditions with timed expiry and saving-throw prompts, concentration, death saves, legendary actions, spell slots and other resource counters. Load a prepared encounter or add combatants ad hoc. |
+| **Search**         | Full-text search across sessions, stories, players, NPCs and monsters, with highlighted matches that open the exact record.                                                                                                                                                                               |
+| **Account**        | Your profile and password.                                                                                                                                                                                                                                                                                |
+| **Administration** | For administrators only: application and 5etools updates, server settings, user accounts and the screenshot library.                                                                                                                                                                                      |
+
+A few things work the same everywhere:
+
+- **Rich text notes.** Every notes field supports formatting, colours, and pasted or uploaded screenshots, which are stored on the server.
+- **Sharing.** Campaigns are private by default. The owner can share a campaign with other users on the same server as **Editor** (can change it) or **Viewer** (read-only).
+- **Safe saving.** Each save checks that nobody changed the record in the meantime, so edits from another device are never silently overwritten. Unsaved edits survive a page refresh in the same browser, and Combat has its own undo history.
+- **Portable campaigns.** Export a campaign as JSON (optionally with its images) and import it on another server, or copy a campaign as a template without players and progress.
+- **Works offline.** All libraries are bundled with the application. Only importing monsters from the online source, and running updates, needs Internet access.
+
+The [user guide](docs/user-guide.md) describes every screen and workflow in detail.
+
+### Typical flow
+
+1. Create a campaign and add your players in **Players / NPCs**.
+2. Import or create monsters in the **Bestiary**.
+3. Plan in **Story** and **Sessions**, and build prepared encounters inside a session.
+4. At the table, open the session play view and **Load** an encounter into **Combat**. If players are already in the tracker you can keep them, with their current HP and conditions, and swap in only the new monsters.
+5. Run the fight, save, and write the recap in the session notes. The session shows up on the Campaign timeline.
+
+### Importing monsters
+
+**Bestiary → Import monsters** searches 5etools monster data and saves the chosen monsters as editable records in the current campaign. You can preview each stat block, import several at once, and choose to replace or skip a monster that already exists.
+
+There are two sources:
+
+- **Local 5etools copy** (default): a copy of the 5etools data and monster tokens stored on the server at `/opt/5etools-src`. The LXC installer sets it up. Searching it does not contact any other site.
+- **dnd5e.lamagra.link**: an online copy, used when you pick it, when the server has no local copy, or when a search finds nothing locally.
+
+Once a monster is in a campaign it no longer depends on either source. A monster added to Combat keeps a snapshot of its stat block, so later Bestiary edits do not change a running fight.
+
+## How it works
+
+DM Command Table is a single [Next.js](https://nextjs.org/) application (React 19, TypeScript) that serves both the web interface and its API. It runs on Node 24 and stores everything in one SQLite database using Node's built-in driver, so there is no separate database server.
+
+```text
+Browser ──HTTP──▶ Nginx (port 80) ──▶ DM Command Table (Node 24, port 3000)
+                                          │
+                                          ├── SQLite database   accounts, campaigns, records, combat, search index
+                                          ├── uploads/          screenshots and monster tokens
+                                          ├── backups/          daily consistent backups
+                                          └── /opt/5etools-src  local 5etools data, read-only
+```
+
+- **Accounts.** Everyone signs in with a local username and password. The first account becomes the administrator, using a one-time setup token printed by the installer, and public registration then closes. Administrators create further accounts or reopen registration.
+- **Data.** On an LXC install the database, uploads and backups live in `/var/lib/dm-command-table/`. A systemd timer takes a backup every day.
+- **Updates.** A separate, root-owned update service builds and tests each new release in isolation before switching to it. The web application only asks it to start; it cannot change its own code. A failed update rolls back to the previous release and its data backup.
+
+The [architecture notes](docs/architecture.md) cover the code layout, persistence, permissions and runtime packaging. The [API reference](docs/api.md) lists the HTTP endpoints.
+
+## Installation
+
+The recommended target is a fresh, dedicated **Debian 13 LXC** container (amd64 or arm64) with systemd and Internet access. Give it at least 2 CPU cores, 4 GiB RAM and **16 GiB disk**, plus room for your data and backups.
+
+Open the container console as **root** and run:
 
 ```bash
 set -euo pipefail
@@ -17,17 +85,37 @@ curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.5
 bash /root/install-dm-command-table
 ```
 
-The script installs prerequisites, clones the local 5etools bestiary and monster tokens to `/opt/5etools-src` (about 1.7 GiB; skip with `--without-5etools`), tests/builds the application, configures Nginx and scheduled backups, and enables automatic GUI updates. On completion it prints an **initial install token** in the LXC console. Open `http://<LXC-IP>/`, choose **Register**, and enter that token to create the first administrator. Public registration then closes automatically.
+This one script does the whole installation. It installs Node 24, pnpm, Nginx and the other prerequisites, downloads the local 5etools bestiary and monster tokens to `/opt/5etools-src` (about 1.7 GiB), builds and tests the application, then sets up the service, Nginx, daily backups and the update service.
 
-For a failed installation before runtime deployment, run the corrected script with `--resume`; it accepts only empty runtime/data paths and matching installer accounts, preserving prior build checkouts. Existing configured applications use **Administration → Update application**. See the [complete LXC guide](docs/debian-13-lxc.md) for prerequisites, HTTPS, manual installation and recovery. [Docker](docs/docker.md) is also supported.
+When it finishes, the console shows an **initial install token**. Open `http://<LXC-IP>/`, choose **Register**, and enter the token with your username and password to create the administrator account.
 
-## Upgrading an existing v11 installation
+Installer options (see `bash /root/install-dm-command-table --help`):
 
-The root-owned v11 updater selects only v11 tags. Install the v12 updater helpers once as described in [Upgrading to v12](docs/upgrading-to-v12.md), then use **Administration → Update Application**. Existing accounts, data and settings stay in place. Fresh installations use the v12 installer above; do not run that fresh installer over an existing application.
+- `--without-5etools` skips the local 5etools copy. Monster imports then use dnd5e.lamagra.link.
+- `--resume` retries an installation that failed before the application was deployed.
+- `--release v12.X.Y` installs a different stable v12 release.
 
-## Development and clean builds
+The installer is for new containers only and refuses to overwrite an existing installation. The [Debian 13 LXC guide](docs/debian-13-lxc.md) covers manual installation, HTTPS, backups and recovery.
 
-Use Node **24 LTS** (24.19.0 or newer; `.node-version` pins 24.21.0) and **pnpm 11.25.0**. Install pnpm with a normal public tool mask, then use the frozen lockfile:
+**Docker** is also supported; see the [Docker guide](docs/docker.md). Updates from Administration are not available there, because Docker installs are updated on the host.
+
+## Updating
+
+Everything is updated from **Administration → Update Application**:
+
+- **Update application** installs the latest stable v12 release. The application keeps running while the new version is built and tested, then stops briefly for a backup and the switch. Save open work first.
+- **5etools bestiary and tokens** checks the local 5etools copy against GitHub and pulls new monster data and tokens. No restart is needed; the next search uses the new data.
+
+Older LXC installs may need a one-time root step before these buttons work:
+
+- **Coming from v11:** the v11 updater only finds v11 releases. Follow [Upgrading to v12](docs/upgrading-to-v12.md) once; your accounts and data are kept.
+- **Installed before v12.5.3, or without the 5etools copy:** follow [Monster imports from a local 5etools copy](docs/debian-13-lxc.md#monster-imports-from-a-local-5etools-copy) to add it.
+
+New releases may upgrade the database automatically on first start. The updater takes a backup first. Going back to an older version needs the older runtime together with that backup.
+
+## Development
+
+You need Node **24** (24.19.0 or newer; `.node-version` pins 24.21.0) and **pnpm 11.25.0**.
 
 ```bash
 (umask 022; npm install --global --umask=0022 pnpm@11.25.0)
@@ -36,45 +124,30 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Development listens on port 3000; SQLite initializes automatically. Production requires the initial bootstrap token and exported storage environment. Operational commands do not load Next.js `.env.local`.
+The development server runs on <http://localhost:3000> and creates its SQLite database under `data/` automatically.
 
-```bash
-pnpm clean
-pnpm verify
-pnpm exec playwright install chromium
-pnpm test:browser
-pnpm package:runtime
-node scripts/runtime-integrity.mjs dist/runtime
-```
+| Command                | What it does                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `pnpm verify`          | Dependency audit, formatting, ESLint, TypeScript, unit/API tests and production build |
+| `pnpm test`            | Unit and API tests only                                                               |
+| `pnpm test:browser`    | Playwright browser tests on port 3100 with throwaway data                             |
+| `pnpm package:runtime` | Build a self-contained runtime in `dist/runtime`                                      |
+| `pnpm clean`           | Remove build and test output, keeping data, dependencies and environment files        |
 
-`verify` runs the full dependency audit with verified local mitigation checks, repository formatting, ESLint, TypeScript, unit/API tests and production build. Browser tests use disposable data on port 3100. Debian can use its signed Chromium package with `DM_COMMAND_TABLE_TEST_CHROMIUM_PATH=/usr/bin/chromium pnpm test:browser`.
+Run `pnpm exec playwright install chromium` once before the browser tests, or point them at Debian's Chromium with `DM_COMMAND_TABLE_TEST_CHROMIUM_PATH=/usr/bin/chromium`. Next.js telemetry is disabled.
 
-`clean` removes generated build/test output and TypeScript caches, preserving application data, environment files, dependencies and source. Packaging requires a new destination; the default is `dist/runtime`. Development/build entry points disable Next.js telemetry.
+The source is split into `app/` (pages and HTTP entry points), `features/` (screens and editors), `domain/` (shared types and combat rules), `server/` (repositories, permissions and API handlers), `db/` (SQLite schema) and `deploy/debian-13/` (installer and update service).
 
-## Application and documentation
+## Documentation
 
-- [User guide](docs/user-guide.md): campaign, preparation, combat, import and administration workflows.
-- [Architecture](docs/architecture.md): module ownership, persistence, revisions and runtime packaging.
-- [API reference](docs/api.md): authenticated endpoints and payload boundaries.
-- [Operations](docs/operations.md): configuration, backups, storage checks and maintenance.
-- [Debian 13 LXC](docs/debian-13-lxc.md): complete installation, GUI updates, HTTPS and recovery.
-- [Docker](docs/docker.md): image preparation, persistent storage and offline runtime deployment.
-- [Security/runtime properties](docs/security-efficiency-review.md), [release validation](docs/release-assessment.md) and [Changelog](CHANGELOG.md).
+- [User guide](docs/user-guide.md): every screen and workflow
+- [Debian 13 LXC](docs/debian-13-lxc.md): installation, updates, HTTPS, backups and recovery
+- [Docker](docs/docker.md): image builds and persistent storage
+- [Operations](docs/operations.md): configuration settings, backups, storage limits and troubleshooting
+- [Architecture](docs/architecture.md) and [API reference](docs/api.md)
+- [Security and runtime properties](docs/security-efficiency-review.md) and [release validation](docs/release-assessment.md)
+- [Changelog](CHANGELOG.md)
 
-Prepared loading asks whether to preserve active Players/NPCs: Yes retains their live state and replaces only monsters; No replaces the entire roster. Full replacement uses the last prepared Player entry for each trimmed, case-insensitive name. Monsters and NPCs may repeat. Revisions protect saves and Undo recovers previous combat state.
+## License
 
-This is a hobby project. No open-source license has been assigned; all rights are reserved unless the repository owner adds one. Retained third-party UI/styles include their upstream notice in `vendor/`.
-
-## Visual monster stat blocks
-
-Import results offer **View stat block** before selection. Opening a Bestiary monster shows the same local parchment-style block with AC, HP, speed, ability scores/modifiers, traits/actions and spellcasting. Core fields and rich text remain editable through the existing Bestiary controls. Combat displays the independently captured encounter snapshot, so later Bestiary edits do not change a live encounter's block. All views render locally and remain available offline.
-
-New imports retain alignment, armor/HP formula details, saving throws, skills, damage/condition defenses, senses, passive Perception, languages and full spell lists in the existing ability/spell fields. Existing saved records render their available fields immediately; reimport with replacement adds catalogue details that older imports did not retain. Existing combat snapshots keep their captured values. Stat blocks render locally without embedding the catalogue webpage.
-
-Full monster token images are stored in a separate **Token** section; Actions & traits remains independent. Upgrading from a release before v11.6.0 automatically moves existing marked Bestiary tokens into that field through schema migration 2.
-
-The v12 refactor separates prepared encounter state from rendering and splits Combat HP/condition editors into focused components. Indexed, memoized encounter summaries and cheaper persistence checks reduce repeated work. Exact API path/method validation and parent-session/origin checks strengthen mutation boundaries. See the architecture and security notes for details and limitations.
-
-Unchanged catalogue imports reuse immutable monster definitions across campaigns. Editing rule text, notes, stats or the token forks a permanently campaign-specific definition; favorites and tags stay campaign-specific without forking. Token imports reuse identical normalized image bytes already owned by the importing account, keeping image permissions intact. See [Bestiary reuse and future sharing](docs/architecture.md#bestiary-reuse-and-future-sharing).
-
-The v12.1.5 resource refactor reduces repeated roster-search, rich-text and Story-loading work without changing functionality or deployment settings. See [resource-optimization validation](docs/resource-optimization.md) for measurements and checks. These changes are included in v12.1.5.
+This is a hobby project. No open-source license has been assigned, so all rights are reserved unless the repository owner adds one. Third-party UI styles kept in `vendor/` include their upstream notice.
