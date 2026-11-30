@@ -4,16 +4,30 @@ set +x
 set -euo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-RELEASE=v12.5.2
+RELEASE=v12.5.3
 REPOSITORY=https://github.com/CoxkeLamagra/DM-Command-Table.git
 RESUME=false
-if [[ ${1:-} == --resume ]]; then RESUME=true; shift; fi
-if [[ ${1:-} == --help ]]; then
-  echo 'Usage: bash install-dm-command-table [--resume] [--release v12.MINOR.PATCH]'
-  echo 'Fresh Debian 13/systemd installation only. Installs prerequisites, application, backups and automatic GUI updates.'
-  exit 0
-fi
-if [[ $# == 2 && $1 == --release ]]; then RELEASE=$2; elif [[ $# != 0 ]]; then echo 'Use --help for usage.' >&2; exit 1; fi
+WITH_5ETOOLS=true
+# Local 5etools copy read by Bestiary -> Import monsters and updated from
+# Administration by the update broker (DM_COMMAND_TABLE_5ETOOLS_PATH default).
+FIVEETOOLS_DATA=/opt/5etools-src
+FIVEETOOLS_IMAGES=/opt/5etools-img
+FIVEETOOLS_DATA_REPOSITORY=https://github.com/5etools-mirror-3/5etools-src.git
+FIVEETOOLS_IMAGES_REPOSITORY=https://github.com/5etools-mirror-3/5etools-img.git
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --resume) RESUME=true; shift ;;
+    --without-5etools) WITH_5ETOOLS=false; shift ;;
+    --release) [[ $# -ge 2 ]] || { echo 'Use --help for usage.' >&2; exit 1; }; RELEASE=$2; shift 2 ;;
+    --help)
+      echo 'Usage: bash install-dm-command-table [--resume] [--release v12.MINOR.PATCH] [--without-5etools]'
+      echo 'Fresh Debian 13/systemd installation only. Installs prerequisites, application, the local 5etools'
+      echo 'bestiary and tokens, backups and automatic GUI updates.'
+      echo '--without-5etools skips the 5etools copy (about 1.7 GiB); Import monsters then uses dnd5e.lamagra.link.'
+      exit 0 ;;
+    *) echo 'Use --help for usage.' >&2; exit 1 ;;
+  esac
+done
 [[ $RELEASE =~ ^v12\.[0-9]+\.[0-9]+$ ]] || { echo 'Select a stable v12 release tag.' >&2; exit 1; }
 [[ $(id -u) == 0 ]] || { echo 'Run this installer as root inside the LXC.' >&2; exit 1; }
 source /etc/os-release
@@ -98,6 +112,47 @@ build_run() {
 }
 cd "$BUILD"
 [[ $(build_run /usr/bin/pnpm --version) == 11.25.0 ]]
+if [[ $WITH_5ETOOLS == true ]]; then
+  step '5etools bestiary and tokens'
+  # Root-owned, world-readable shallow clones: the service reads them as dmct and
+  # the update broker keeps them current from Administration. Each clone goes to
+  # a .partial folder first, so an existing folder is always a complete clone and
+  # is kept (also on --resume).
+  free_mb() { df -Pm -- "$1" | awk 'NR == 2 { print $4 }'; }
+  clone_5etools() {
+    local target=$1 repository=$2 needed=$3 available
+    shift 3
+    available=$(free_mb "$(dirname -- "$target")")
+    if [[ ! $available =~ ^[0-9]+$ ]] || (( available < needed )); then
+      echo "Not enough free disk space for $target: ${available:-unknown} MiB free, at least $needed MiB needed. Free space or rerun with --resume --without-5etools." >&2
+      return 1
+    fi
+    rm -rf -- "$target.partial"
+    (umask 022; /usr/bin/git clone --depth 1 "$@" "$repository" "$target.partial")
+  }
+  if [[ -e $FIVEETOOLS_DATA || -L $FIVEETOOLS_DATA ]]; then
+    echo "Keeping the existing $FIVEETOOLS_DATA."
+  else
+    clone_5etools "$FIVEETOOLS_DATA" "$FIVEETOOLS_DATA_REPOSITORY" 512
+    mv -T -- "$FIVEETOOLS_DATA.partial" "$FIVEETOOLS_DATA"
+  fi
+  if [[ -e $FIVEETOOLS_DATA/img || -L $FIVEETOOLS_DATA/img ]]; then
+    echo "Keeping the existing $FIVEETOOLS_DATA/img."
+  else
+    if [[ -e $FIVEETOOLS_IMAGES || -L $FIVEETOOLS_IMAGES ]]; then
+      echo "Keeping the existing $FIVEETOOLS_IMAGES."
+    else
+      # Only the monster tokens (bestiary/tokens), not the whole image repository.
+      clone_5etools "$FIVEETOOLS_IMAGES" "$FIVEETOOLS_IMAGES_REPOSITORY" 2048 --filter=blob:none --sparse
+      (umask 022; /usr/bin/git -C "$FIVEETOOLS_IMAGES.partial" sparse-checkout set bestiary/tokens)
+      mv -T -- "$FIVEETOOLS_IMAGES.partial" "$FIVEETOOLS_IMAGES"
+    fi
+    ln -s "$FIVEETOOLS_IMAGES" "$FIVEETOOLS_DATA/img"
+  fi
+  runuser -u dmct -- /usr/bin/test -r "$FIVEETOOLS_DATA/data/bestiary/index.json" || {
+    echo "The dmct account cannot read $FIVEETOOLS_DATA/data/bestiary/index.json. Fix the folder permissions (chmod -R a+rX) and rerun with --resume." >&2; exit 1
+  }
+fi
 step "Fetch $RELEASE"
 cd "$BUILD"
 build_run /usr/bin/git clone --no-checkout "$REPOSITORY" "$SOURCE"
@@ -159,6 +214,10 @@ systemctl start dm-command-table-backup.service
 systemctl list-timers dm-command-table-backup.timer --no-pager
 step 'Installation complete'
 echo "Installed DM Command Table $VERSION. Automatic GUI updates are enabled."
+if [[ $WITH_5ETOOLS == true ]]; then
+  echo "Import monsters searches the local 5etools copy in $FIVEETOOLS_DATA (tokens: $FIVEETOOLS_IMAGES)."
+  echo 'Update it from Administration → Update application → 5etools bestiary and tokens.'
+fi
 echo 'Open http://<LXC-IP>/ from your LAN browser and choose Register to create the first administrator.'
 echo "LXC addresses: $(hostname -I)"
 printf '\nInitial install token: %s\n\n' "$BOOTSTRAP_TOKEN"
