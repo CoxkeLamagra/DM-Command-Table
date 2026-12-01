@@ -8,7 +8,7 @@ test("campaign NPCs import into prepared encounters and combat while single-use 
   await page.getByLabel("Password", { exact: true }).fill("browser-test-pass");
   await page.locator('form button[type="submit"]').click();
   await page
-    .getByRole("button", { name: "Players / NPC’s", exact: true })
+    .getByRole("button", { name: "Players / NPCs", exact: true })
     .click();
   await page.getByRole("button", { name: "NPC", exact: true }).click();
   const dialog = page.getByRole("dialog");

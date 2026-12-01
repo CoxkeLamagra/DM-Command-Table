@@ -12,7 +12,7 @@ test("roster filters, mixed imports and session tabs preserve drafts and save hi
 }) => {
   await login(page);
   await page
-    .getByRole("button", { name: "Players / NPC’s", exact: true })
+    .getByRole("button", { name: "Players / NPCs", exact: true })
     .click();
   const filter = page.getByLabel("Filter roster by type");
   await filter.selectOption("npc");
@@ -89,7 +89,7 @@ test("roster filters, mixed imports and session tabs preserve drafts and save hi
   await page.getByRole("tab", { name: /^Encounters \(/ }).click();
   await expect(summary).toContainText("6 combatants");
   await page
-    .getByRole("button", { name: "Players / NPC’s", exact: true })
+    .getByRole("button", { name: "Players / NPCs", exact: true })
     .click();
   await expect(page.getByRole("button", { name: /Batch2 guest/ })).toHaveCount(
     0,

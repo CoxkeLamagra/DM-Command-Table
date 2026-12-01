@@ -324,7 +324,7 @@ export function CombatScreen({
           </p>
           <Input
             aria-label="Encounter name"
-            className="mt-2 h-11 max-w-md font-serif text-2xl"
+            className="mt-2 h-11 max-w-md font-serif text-2xl md:text-2xl"
             value={combat.name}
             disabled={!editable || busy}
             onChange={(event) => patchCombat({ name: event.target.value })}

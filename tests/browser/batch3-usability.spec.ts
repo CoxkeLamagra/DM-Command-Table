@@ -11,7 +11,7 @@ test("Player/NPC creation stays local until save, survives failures and retains 
 }) => {
   await login(page);
   await page
-    .getByRole("button", { name: "Players / NPC’s", exact: true })
+    .getByRole("button", { name: "Players / NPCs", exact: true })
     .click();
   let posts = 0;
   let ready!: () => void;
@@ -93,7 +93,7 @@ test("Player/NPC creation stays local until save, survives failures and retains 
   );
   await page.reload();
   await page
-    .getByRole("button", { name: "Players / NPC’s", exact: true })
+    .getByRole("button", { name: "Players / NPCs", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: /Cancelled draft/ }),
@@ -168,7 +168,7 @@ test("mobile rosters fit the screen, compact spacing is always enabled, and comb
     await page.getByRole("button", { name: "Open menu", exact: true }).click();
     await page.getByRole("button", { name, exact: true }).click();
   }
-  await navigate("Players / NPC’s");
+  await navigate("Players / NPCs");
   await expect(page.getByRole("button", { name: /Roster hero/ })).toBeVisible();
   expect(
     await page

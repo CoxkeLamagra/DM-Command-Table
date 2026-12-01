@@ -1,4 +1,5 @@
 import { Input } from "@/components/ui/input";
+import { PageHeader } from "./page-header";
 export function Section({
   title,
   description,
@@ -16,34 +17,34 @@ export function Section({
 }) {
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-5">
-      <header className="flex flex-col gap-4 xl:flex-row xl:flex-wrap xl:items-end xl:justify-between">
-        <div className="xl:min-w-80 xl:flex-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-300">
-            Campaign workspace
-          </p>
-          <h1 className="mt-1 font-serif text-3xl">{title}</h1>
-          <p className="mt-1 text-sm text-stone-400">{description}</p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap xl:ml-auto xl:justify-end">
-          <Input
-            className="sm:w-72"
-            type="search"
-            placeholder={`Search ${title.toLowerCase()}…`}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          {actions}
-        </div>
-      </header>
+      <PageHeader title={title} description={description}>
+        <Input
+          className="sm:w-72"
+          type="search"
+          placeholder={`Search ${title.toLowerCase()}…`}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        {actions}
+      </PageHeader>
       <div className="space-y-3">{children}</div>
     </div>
   );
 }
-export function Empty({ children }: { children: React.ReactNode }) {
+/** The message shown where a list has no rows, with the screen's add
+ * action when the list is empty rather than filtered. */
+export function Empty({
+  children,
+  action,
+}: {
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
   return (
-    <p className="rounded-xl border border-dashed border-white/10 p-10 text-center text-sm text-stone-400">
-      {children}
-    </p>
+    <div className="rounded-xl border border-dashed border-white/10 p-10 text-center text-sm text-stone-400">
+      <p>{children}</p>
+      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    </div>
   );
 }
 

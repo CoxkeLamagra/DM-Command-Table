@@ -2,6 +2,16 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.9.1 — 2026-12-01
+
+- **Consistent page headers**: Campaign, Story, Sessions, Players / NPCs, Bestiary, Search, Account and Administration share one header with a small gold label, a serif title and a description, with the search and buttons beside or below it.
+- Dialog titles and card headings use the serif title font, as does the encounter name in **Combat**.
+- Disabled buttons are clearly dimmed, and **Delete** buttons are red.
+- Administration tabs read **Update application**, **Server settings**, **Account administration** and **Screenshot library**, and scroll sideways on a phone. The account fields have labels. The menu reads **Players / NPCs**, and the Bestiary has a skull icon.
+- Story and Sessions show save state only on rows that are open or have unsaved changes.
+- An empty Story, Sessions, Players / NPCs or Bestiary list says so and offers a button to add the first one; a search with no results says "No … match this search."
+- The **DM Command Table** wordmark stays on one line, the next session buttons have space between them, and the checkboxes in the From adventure dialog keep the same size. API routes, schema version 4 and the update helpers are unchanged; no `install-gui-updater` run is needed.
+
 ## 12.9.0 — 2026-12-01
 
 - Notes have **headings** and **read-aloud boxes**. The notes toolbar has two new buttons: **Heading** for a bold subheading, and **Read-aloud box**, which sets text apart in a tinted box with a gold border and a small "Read aloud" label, for text you read to the players. Press a button again to turn the block back into normal text.

@@ -146,14 +146,14 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
   });
   await expect(sections.getByRole("tab")).toHaveCount(4);
   await sections
-    .getByRole("tab", { name: "Update Application", exact: true })
+    .getByRole("tab", { name: "Update application", exact: true })
     .focus();
   await page.keyboard.press("ArrowRight");
   await expect(
-    sections.getByRole("tab", { name: "Server Settings", exact: true }),
+    sections.getByRole("tab", { name: "Server settings", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
   const settings = page.getByRole("tabpanel", {
-    name: "Server Settings",
+    name: "Server settings",
     exact: true,
   });
   const lifetime = settings.getByRole("spinbutton", {
@@ -162,10 +162,10 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
   });
   await lifetime.fill("42");
   await sections
-    .getByRole("tab", { name: "Account Administration", exact: true })
+    .getByRole("tab", { name: "Account administration", exact: true })
     .click();
   const accounts = page.getByRole("tabpanel", {
-    name: "Account Administration",
+    name: "Account administration",
     exact: true,
   });
   await accounts
@@ -178,14 +178,14 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
     accounts.getByRole("button", { name: "Create", exact: true }),
   ).toBeVisible();
   await sections
-    .getByRole("tab", { name: "Screenshot Library", exact: true })
+    .getByRole("tab", { name: "Screenshot library", exact: true })
     .click();
   const library = page.getByRole("tabpanel", {
-    name: "Screenshot Library",
+    name: "Screenshot library",
     exact: true,
   });
   await expect(
-    library.getByRole("heading", { name: "Screenshot Library", exact: true }),
+    library.getByRole("heading", { name: "Screenshot library", exact: true }),
   ).toBeVisible();
   await expect(library.getByText("Upload", { exact: true })).toBeVisible();
   await expect(settings).not.toBeVisible();
@@ -195,17 +195,17 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
   expect(bounds).not.toBeNull();
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
   await sections
-    .getByRole("tab", { name: "Account Administration", exact: true })
+    .getByRole("tab", { name: "Account administration", exact: true })
     .click();
   await expect(
     accounts.getByPlaceholder("Username", { exact: true }),
   ).toHaveValue("unsaved-account");
   await sections
-    .getByRole("tab", { name: "Server Settings", exact: true })
+    .getByRole("tab", { name: "Server settings", exact: true })
     .click();
   await expect(lifetime).toHaveValue("42");
   await sections
-    .getByRole("tab", { name: "Update Application", exact: true })
+    .getByRole("tab", { name: "Update application", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Application updates" }),

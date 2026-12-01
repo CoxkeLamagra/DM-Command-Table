@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/features/shared/page-header";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -72,15 +73,10 @@ export function SearchScreen({
   }, [campaignId, query, type]);
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-5">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[.2em] text-amber-300">
-          Campaign workspace
-        </p>
-        <h1 className="mt-1 font-serif text-3xl">Search</h1>
-        <p className="mt-2 text-sm text-stone-400">
-          Find a record and open it directly.
-        </p>
-      </div>
+      <PageHeader
+        title="Search"
+        description="Find a record and open it directly."
+      />
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-3 size-4 text-stone-400" />

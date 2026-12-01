@@ -127,7 +127,7 @@ export function CatalogueUpdatePanel() {
         <div>
           <h2
             id="catalogue-updates-heading"
-            className="font-serif text-xl text-amber-200"
+            className="font-serif text-xl text-stone-100"
           >
             5etools bestiary, tokens and maps
           </h2>

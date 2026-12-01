@@ -231,14 +231,18 @@ export function PlayersScreen({
     <>
       {recovery.banner}
       <Section
-        title="Players / NPC’s"
+        title="Players / NPCs"
         description="Manage the players and NPCs in this campaign."
         query={query}
         setQuery={setQuery}
         actions={
           <>
             {editable && selected.size > 0 && (
-              <Button variant="outline" onClick={() => remove([...selected])}>
+              <Button
+                variant="outline"
+                className="text-red-300 hover:text-red-200"
+                onClick={() => remove([...selected])}
+              >
                 <Trash2 /> Delete ({selected.size})
               </Button>
             )}
@@ -326,9 +330,22 @@ export function PlayersScreen({
             </div>
           ))}
         </div>
-        {!visible.length && (
-          <Empty>No players or NPCs match this search.</Empty>
-        )}
+        {!visible.length &&
+          (players.length ? (
+            <Empty>No players or NPCs match this search.</Empty>
+          ) : (
+            <Empty
+              action={
+                editable && (
+                  <Button onClick={() => add("player")} disabled={busy}>
+                    <Plus /> Add your first player
+                  </Button>
+                )
+              }
+            >
+              No players or NPCs yet.
+            </Empty>
+          ))}
       </Section>
       <Dialog
         open={!!editing}
@@ -346,7 +363,7 @@ export function PlayersScreen({
           {editing && (
             <>
               <DialogHeader>
-                <DialogTitle className="font-serif text-2xl">
+                <DialogTitle>
                   {editable
                     ? isNew
                       ? "New player / NPC"
@@ -490,7 +507,7 @@ export function PlayersScreen({
                     </Button>
                   ) : (
                     <Button
-                      variant="ghost"
+                      variant="ghost-destructive"
                       onClick={() => remove([editing.id])}
                     >
                       <Trash2 /> Delete

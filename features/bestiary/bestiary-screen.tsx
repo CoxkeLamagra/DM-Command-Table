@@ -231,7 +231,11 @@ export function BestiaryScreen({
         actions={
           <>
             {editable && selected.size > 0 && (
-              <Button variant="outline" onClick={() => remove([...selected])}>
+              <Button
+                variant="outline"
+                className="text-red-300 hover:text-red-200"
+                onClick={() => remove([...selected])}
+              >
                 <Trash2 /> Delete ({selected.size})
               </Button>
             )}
@@ -329,7 +333,23 @@ export function BestiaryScreen({
             </div>
           ))}
         </div>
-        {!visible.length && <Empty>No monsters match this search.</Empty>}
+        {!visible.length &&
+          (monsters.length ? (
+            <Empty>No monsters match this search.</Empty>
+          ) : (
+            <Empty
+              action={
+                editable && (
+                  <Button onClick={add} disabled={busy}>
+                    <Plus /> Add your first monster
+                  </Button>
+                )
+              }
+            >
+              No monsters yet. Create one, or use Import monsters to bring them
+              in from 5etools.
+            </Empty>
+          ))}
       </Section>
       <Dialog
         open={!!editing}
@@ -347,7 +367,7 @@ export function BestiaryScreen({
           {editing && (
             <>
               <DialogHeader>
-                <DialogTitle className="font-serif text-2xl">
+                <DialogTitle>
                   {editable ? "Edit monster" : editing.name}
                 </DialogTitle>
               </DialogHeader>
@@ -511,7 +531,10 @@ export function BestiaryScreen({
               </div>
               {editable && (
                 <div className="sticky bottom-0 z-10 flex items-center justify-between border-t border-white/10 bg-[#151820]/95 py-3 backdrop-blur">
-                  <Button variant="ghost" onClick={() => remove([editing.id])}>
+                  <Button
+                    variant="ghost-destructive"
+                    onClick={() => remove([editing.id])}
+                  >
                     <Trash2 /> Delete
                   </Button>
                   <SaveStatus dirty={dirty} saving={saving} label="Monster" />
