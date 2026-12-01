@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import {
   RichTextContent,
   RichTextEditor,
+  richTextToPlainText,
 } from "@/features/rich-text/rich-text";
 import { useDraftRecovery } from "../shared/draft-recovery";
 import { MemberManager } from "./member-manager";
@@ -363,7 +364,7 @@ export function CampaignScreen({
                     <StatusBadge status={session.status} />
                   </p>
                   <p className="mt-3 line-clamp-6 whitespace-pre-line text-sm text-stone-400">
-                    {session.notes.replace(/<[^>]*>/g, "").slice(0, 2000) ||
+                    {richTextToPlainText(session.notes).slice(0, 2000) ||
                       "No session notes yet."}
                   </p>
                 </button>

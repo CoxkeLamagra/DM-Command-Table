@@ -2,6 +2,13 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.8.4 — 2026-12-01
+
+- **Session play view**: the title and description no longer get squeezed into a narrow column. When the search and buttons don't fit beside the title, they move to their own row. Sessions uses the same two-row header.
+- **Campaign timeline**: session previews keep their line breaks, so imported chapters read "In this chapter / Area 1: Entrance" instead of running words together, and entities such as `&amp;` show as text.
+- Notifications appear at the top centre instead of the bottom right, where they covered the Save buttons of sessions and the Edit monster dialog.
+- The minimatch development dependency is updated to 11.0.7 for GHSA-cf2h-pxjq-68xw. API routes, schema version 4 and the update helpers are unchanged; no `install-gui-updater` run is needed.
+
 ## 12.8.3 — 2026-12-01
 
 - The app now has one dark theme with one gold accent, whatever your device's light or dark setting. Before, primary buttons such as **Prepare next session**, **Save session & encounters** and **Save settings** were pale gold on devices in light mode and light grey on devices in dark mode, next to brighter gold buttons such as **Save** and **+ Session**. Outline buttons, inputs and dropdowns also changed style with the device setting. Every primary button, the active sidebar item and the active Administration tab now use the same gold.
