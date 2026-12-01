@@ -83,6 +83,13 @@ export function useWorkspace() {
     }
   }, []);
 
+  /** Shows a campaign created elsewhere (for example from an adventure). */
+  const addCampaign = useCallback((created: Campaign) => {
+    setCampaigns((items) => [created, ...items]);
+    setCurrentId(created.id);
+    toast.success("Campaign created from adventure");
+  }, []);
+
   const saveCampaign = useCallback(
     async (patch: Partial<Pick<Campaign, "name" | "notes" | "archived">>) => {
       const selected = current;
@@ -251,6 +258,7 @@ export function useWorkspace() {
     saveLabel,
     refresh,
     createCampaign,
+    addCampaign,
     copyCampaign,
     deleteCampaign,
     exportCampaign,

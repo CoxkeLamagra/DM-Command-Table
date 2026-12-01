@@ -1,0 +1,91 @@
+{
+  "adventureData": [
+    {
+      "id": "TST",
+      "source": "TST",
+      "data": [
+        {
+          "type": "section",
+          "name": "Introduction",
+          "entries": [
+            "Welcome to {@i The Test Delve}, a short adventure.",
+            {
+              "type": "entries",
+              "name": "Adventure Background",
+              "entries": ["Goblins & worse <lurk> below."]
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "name": "The Cave",
+          "entries": [
+            "An adventure for {@b level 1} characters.",
+            {
+              "type": "entries",
+              "name": "Area 1: Entrance",
+              "entries": [
+                {
+                  "type": "insetReadaloud",
+                  "entries": ["Cold air flows from the cave."]
+                },
+                "Four {@creature goblin|XMM|goblins} attack. A {@dc 12} {@skill Perception} check spots them.",
+                {
+                  "type": "image",
+                  "imageType": "map",
+                  "title": "Cave Map",
+                  "href": {
+                    "type": "internal",
+                    "path": "adventure/TST/cave.webp"
+                  }
+                },
+                {
+                  "type": "list",
+                  "items": [
+                    "A rusty key",
+                    {
+                      "type": "item",
+                      "name": "Loot.",
+                      "entry": "{@item potion of healing|XDMG}"
+                    }
+                  ]
+                },
+                {
+                  "type": "table",
+                  "caption": "Cave Events",
+                  "colLabels": ["{@dice d4}", "Event"],
+                  "rows": [
+                    ["1", "Bats"],
+                    [
+                      { "type": "cell", "roll": { "min": 2, "max": 4 } },
+                      "Nothing"
+                    ]
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "section",
+              "name": "Area 2: {@area Chasm|x1|x}",
+              "entries": ["{@unknownTag nested {@b bold}} text"]
+            },
+            {
+              "type": "futureType",
+              "entries": ["Text inside a new entry type."]
+            }
+          ]
+        },
+        {
+          "type": "section",
+          "name": "The Village",
+          "entries": ["A quiet village without named sections."]
+        },
+        {
+          "type": "section",
+          "name": "Credits",
+          "entries": ["Written by the fixture team."]
+        }
+      ]
+    }
+  ]
+}

@@ -40,6 +40,16 @@ The [user guide](docs/user-guide.md) describes every screen and workflow in deta
 4. At the table, open the session play view and **Load** an encounter into **Combat**. If players are already in the tracker you can keep them, with their current HP and conditions, and swap in only the new monsters.
 5. Run the fight, save, and write the recap in the session notes. The session shows up on the Campaign timeline.
 
+### Starting a campaign from an adventure
+
+**From adventure** in the sidebar creates a new campaign from a published adventure in the server's local 5etools copy, for example _Lost Mine of Phandelver_ or _Deadmines Dungeon_. You choose what each chapter becomes:
+
+- **Session**: one planned session per chapter. The chapter's sections become Planned story beats in that chapter, linked to the session, with read-aloud text marked.
+- **Campaign notes**: added under a short "Running this adventure" guide. Introductions and overviews go here by default.
+- **Skip**: left out. Credits, appendices and map pages are skipped by default.
+
+The result is an ordinary campaign that no longer depends on 5etools, so you can rename, split or rewrite anything. Maps, images and monsters are not imported yet. Only the local copy is used; servers installed with `--without-5etools` cannot use this feature.
+
 ### Importing monsters
 
 **Bestiary → Import monsters** searches 5etools monster data and saves the chosen monsters as editable records in the current campaign. You can preview each stat block, import several at once, and choose to replace or skip a monster that already exists.

@@ -1,3 +1,4 @@
+import * as adventures from "./adventure-routes.ts";
 import * as bestiary from "./bestiary-routes.ts";
 import * as campaigns from "./campaign-routes.ts";
 import * as combat from "./combat-routes.ts";
@@ -33,6 +34,16 @@ export const apiRoutes = createRouteTable([
     "bestiary-catalogue/image",
     "user",
     bestiary.localCatalogueImage,
+  ),
+
+  // Adventures in the local 5etools copy (read-only), turned into campaigns
+  route("GET", "adventures", "user", adventures.listAdventures),
+  route("GET", "adventures/:id", "user", adventures.getAdventure),
+  route(
+    "POST",
+    "adventures/:id/campaign",
+    "user",
+    adventures.createAdventureCampaign,
   ),
 
   // Campaigns

@@ -203,6 +203,7 @@ export function importCampaign(
   database: DatabaseSync,
   actorId: string,
   value: unknown,
+  options: { keepName?: boolean } = {},
 ) {
   const data = validatePortableCampaign(value);
 
@@ -212,7 +213,9 @@ export function importCampaign(
     const bestiary = createBestiaryRepository(database);
     const encounters = createEncounterRepository(database);
     const target = campaigns.create(actorId, {
-      name: `${data.campaign.name.slice(0, 109)} — Imported`,
+      name: options.keepName
+        ? data.campaign.name
+        : `${data.campaign.name.slice(0, 109)} — Imported`,
       notes: sanitizeRichText(data.campaign.notes),
     });
     const tagIds = new Map<string, string>();

@@ -2,6 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
+## Unreleased
+
+- **From adventure** in the sidebar creates a new campaign from a published adventure in the local 5etools copy (`data/adventures.json` and `data/adventure/`). Each chapter becomes a planned session, a campaign-notes section or nothing; a session chapter's sections become Planned story beats linked to that session. 5etools tags are turned into plain text, read-aloud boxes are marked and maps are noted but not included. The campaign is an independent copy created through the normal campaign import. The website is never contacted; without a local copy the feature explains how to add one.
+- New API routes: `GET /api/adventures`, `GET /api/adventures/:id` and `POST /api/adventures/:id/campaign`. The database schema (version 4) and the update helpers are unchanged.
+
 ## 12.5.3 — 2026-11-30
 
 - The Debian 13 LXC installer now sets up the local 5etools copy that **Bestiary → Import monsters** searches: a shallow clone of 5etools-src in `/opt/5etools-src` and a sparse, shallow clone of the 5etools monster tokens in `/opt/5etools-img`, linked as `img/`. Both are root-owned and readable by the application, and **Administration → Update application → 5etools bestiary and tokens** can update them straight away. An existing `/opt/5etools-src` or `/opt/5etools-img` is kept. `--without-5etools` skips this step (about 1.7 GiB of disk); Import monsters then uses dnd5e.lamagra.link.
