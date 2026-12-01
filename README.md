@@ -4,7 +4,7 @@ DM Command Table is a self-hosted web application for Dungeon Masters. It keeps 
 
 You run it on your own server, typically a small Debian LXC container on your home network, and use it from any browser. Your accounts and campaign data stay on that server; nothing is stored in the cloud.
 
-Current release: **12.8.4**. See the [Changelog](CHANGELOG.md).
+Current release: **12.9.0**. See the [Changelog](CHANGELOG.md).
 
 ## What you can do with it
 
@@ -24,7 +24,7 @@ The application is organised into sections in the sidebar.
 
 A few things work the same everywhere:
 
-- **Rich text notes.** Every notes field supports formatting, colours, and pasted or uploaded screenshots, which are stored on the server.
+- **Rich text notes.** Every notes field supports headings, read-aloud boxes, formatting, colours, and pasted or uploaded screenshots, which are stored on the server.
 - **Sharing.** Campaigns are private by default. The owner can share a campaign with other users on the same server as **Editor** (can change it) or **Viewer** (read-only).
 - **Safe saving.** Each save checks that nobody changed the record in the meantime, so edits from another device are never silently overwritten. Unsaved edits survive a page refresh in the same browser, and Combat has its own undo history.
 - **Portable campaigns.** Export a campaign as JSON (optionally with its images) and import it on another server, or copy a campaign as a template without players and progress.
@@ -44,7 +44,7 @@ The [user guide](docs/user-guide.md) describes every screen and workflow in deta
 
 **From adventure** in the sidebar creates a new campaign from a published adventure in the server's local 5etools copy, for example _Lost Mine of Phandelver_ or _Deadmines Dungeon_. You choose what each chapter becomes:
 
-- **Session**: one planned session per chapter. The session notes hold the whole chapter, ready to read at the table: a list of its sections, then the text with coloured section headings and marked read-aloud boxes. No story beats are created, so you can add your own.
+- **Session**: one planned session per chapter. The session notes hold the whole chapter, ready to read at the table: a list of its sections, then the text with section headings and read-aloud boxes. No story beats are created, so you can add your own.
 - **Campaign notes**: added under a short "Running this adventure" guide. Introductions and overviews go here by default.
 - **Skip**: left out. Credits, appendices and map pages are skipped by default.
 
@@ -94,7 +94,7 @@ Open the container console as **root** and run:
 set -euo pipefail
 apt-get update
 apt-get install -y ca-certificates curl
-curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.8.4/deploy/debian-13/install-dm-command-table \
+curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.9.0/deploy/debian-13/install-dm-command-table \
   -o /root/install-dm-command-table
 bash /root/install-dm-command-table
 ```

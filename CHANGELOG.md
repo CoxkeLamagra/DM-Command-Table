@@ -2,6 +2,13 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.9.0 — 2026-12-01
+
+- Notes have **headings** and **read-aloud boxes**. The notes toolbar has two new buttons: **Heading** for a bold subheading, and **Read-aloud box**, which sets text apart in a tinted box with a gold border and a small "Read aloud" label, for text you read to the players. Press a button again to turn the block back into normal text.
+- **From adventure** uses them: section headings are larger, in the serif title font and gold; read-aloud text is in a read-aloud box instead of behind a blue label; and each map has a small caption underneath instead of a green label. "Running this adventure", "In this chapter" and "Maps" are headings too. Campaigns created earlier keep their coloured text.
+- Search and the campaign timeline keep headings, read-aloud boxes and captions on their own lines.
+- The minimatch development dependency is updated to 11.0.9 for GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75. The notes policy now also allows `h2`, `h3`, `blockquote`, `figure` and `figcaption` without attributes; API routes, schema version 4 and the update helpers are unchanged, and no `install-gui-updater` run is needed.
+
 ## 12.8.4 — 2026-12-01
 
 - **Session play view**: the title and description no longer get squeezed into a narrow column. When the search and buttons don't fit beside the title, they move to their own row. Sessions uses the same two-row header.
