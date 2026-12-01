@@ -14,8 +14,10 @@ import {
 } from "@/components/ui/dialog";
 import type { Campaign } from "@/domain/types";
 import {
+  ADVENTURE_MAP_BATCH,
   createAdventureCampaign,
   getAdventure,
+  storeAdventureMaps,
   listAdventures,
   type AdventureChapterRole,
   type AdventurePreview,
@@ -66,6 +68,8 @@ export function AdventureImportDialog({
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [importMonsters, setImportMonsters] = useState(false);
+  const [includeMaps, setIncludeMaps] = useState(true);
+  const [progress, setProgress] = useState("");
 
   useEffect(() => {
     if (!open || list) return;
@@ -132,11 +136,48 @@ export function AdventureImportDialog({
     if (!preview) return;
     setBusy(true);
     try {
+      // Maps are copied in small batches first, so no request runs long.
+      const images: Record<string, string> = {};
+      const maps = { stored: 0, missing: 0, failed: 0, error: "" };
+      if (mapsEnabled && includeMaps) {
+        for (
+          let start = 0;
+          start < mapPaths.length;
+          start += ADVENTURE_MAP_BATCH
+        ) {
+          setProgress(
+            `Copying maps ${start + 1}–${Math.min(start + ADVENTURE_MAP_BATCH, mapPaths.length)} of ${mapPaths.length}…`,
+          );
+          const batch = await storeAdventureMaps(
+            preview.adventure.id,
+            mapPaths.slice(start, start + ADVENTURE_MAP_BATCH),
+          );
+          Object.assign(images, batch.images);
+          maps.stored += batch.stored;
+          maps.missing += batch.missing;
+          maps.failed += batch.failed;
+          maps.error ||= batch.error ?? "";
+          // A whole batch failing (usually the image quota): stop copying.
+          if (batch.failed && !batch.stored) {
+            maps.failed += Math.max(
+              0,
+              mapPaths.length - start - ADVENTURE_MAP_BATCH,
+            );
+            break;
+          }
+        }
+      }
+      setProgress(
+        importMonsters && creatureCount > 0
+          ? "Creating the campaign and importing monsters…"
+          : "Creating the campaign…",
+      );
       const { campaign, monsters } = await createAdventureCampaign(
         preview.adventure.id,
         {
           name: name.trim() || preview.adventure.name,
           monsters: importMonsters && creatureCount > 0,
+          maps: images,
           chapters: preview.chapters.map((chapter, position) => ({
             index: chapter.index,
             role: roles[position] ?? chapter.role,
@@ -144,6 +185,17 @@ export function AdventureImportDialog({
         },
       );
       onCreated(campaign);
+      if (maps.missing || maps.failed) {
+        toast.warning(
+          `${maps.stored} map${maps.stored === 1 ? "" : "s"} added to the notes; ${[
+            maps.missing && `${maps.missing} not in the local copy`,
+            maps.failed &&
+              `${maps.failed} could not be stored${maps.error ? ` (${maps.error})` : ""}`,
+          ]
+            .filter(Boolean)
+            .join("; ")}.`,
+        );
+      }
       if (monsters) {
         const notes = [
           monsters.missing.length &&
@@ -165,6 +217,7 @@ export function AdventureImportDialog({
       );
     } finally {
       setBusy(false);
+      setProgress("");
     }
   }
 
@@ -176,6 +229,15 @@ export function AdventureImportDialog({
         : chapter.creatures.map((key) => key.toLowerCase()),
     ) ?? [],
   ).size;
+  const mapPaths = [
+    ...new Set(
+      preview?.chapters.flatMap((chapter, position) =>
+        (roles[position] ?? chapter.role) === "skip" ? [] : chapter.maps,
+      ) ?? [],
+    ),
+  ];
+  const mapCount = mapPaths.length;
+  const mapsEnabled = Boolean(preview?.mapsAvailable) && mapCount > 0;
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-h-[88vh] overflow-y-auto border-white/10 bg-[#151820] text-stone-100 sm:max-w-2xl">
@@ -183,7 +245,7 @@ export function AdventureImportDialog({
           <DialogTitle>New campaign from adventure</DialogTitle>
           <DialogDescription className="text-stone-400">
             {preview
-              ? "Each chapter set to Session becomes a planned session with the chapter's full text in its notes."
+              ? "Each chapter set to Session becomes a planned session with the chapter's full text and maps in its notes."
               : "Adventures from this server's local 5etools copy."}
           </DialogDescription>
         </DialogHeader>
@@ -304,6 +366,25 @@ export function AdventureImportDialog({
               <input
                 type="checkbox"
                 className="mt-1 size-4 accent-amber-300"
+                checked={mapsEnabled && includeMaps}
+                disabled={!mapsEnabled}
+                onChange={(event) => setIncludeMaps(event.target.checked)}
+              />
+              <span>
+                Include the adventure&apos;s maps in the notes
+                <span className="block text-xs text-stone-400">
+                  {!mapCount
+                    ? "The included chapters have no maps."
+                    : preview.mapsAvailable
+                      ? `${mapCount} map${mapCount === 1 ? "" : "s"}, including player versions, copied into your images (at most 2560 pixels wide). They count towards your image storage.`
+                      : "This server's 5etools copy has no adventure maps. An administrator can add them under Administration → Update application → 5etools."}
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 rounded-md border border-white/10 px-3 py-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1 size-4 accent-amber-300"
                 checked={importMonsters && creatureCount > 0}
                 disabled={creatureCount === 0}
                 onChange={(event) => setImportMonsters(event.target.checked)}
@@ -320,9 +401,20 @@ export function AdventureImportDialog({
             <p className="text-sm text-stone-300">
               Creates {sessionCount} planned session
               {sessionCount === 1 ? "" : "s"}, each with its chapter&apos;s text
-              in the session notes. Maps and images are not included; the
-              campaign is a copy you can change freely.
+              in the session notes.{" "}
+              {mapsEnabled && includeMaps
+                ? "Maps are shown where the chapter shows them and listed in the campaign notes; other artwork is not included."
+                : "Maps and images are not included."}{" "}
+              The campaign is a copy you can change freely.
             </p>
+            {progress && (
+              <p
+                role="status"
+                className="flex items-center gap-2 text-sm text-amber-200"
+              >
+                <Loader2 className="size-4 animate-spin" /> {progress}
+              </p>
+            )}
             <div className="flex flex-wrap justify-between gap-2">
               <Button
                 variant="ghost"

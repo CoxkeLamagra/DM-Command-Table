@@ -38,6 +38,11 @@ test("a new campaign is created from an adventure in the local 5etools copy", as
   await expect(dialog.getByText(/Creates 1 planned session/)).toBeVisible();
   await expect(dialog.getByText(/^1 creature from the included/)).toBeVisible();
   await dialog.getByLabel("What The Village becomes").selectOption("session");
+  const maps = dialog.getByLabel(/Include the adventure's maps in the notes/);
+  await expect(maps).toBeChecked();
+  await expect(
+    dialog.getByText(/^3 maps, including player versions/),
+  ).toBeVisible();
   await expect(monsters).not.toBeChecked();
   await monsters.check();
   await dialog.getByLabel("Campaign name").fill("Browser delve");
@@ -51,12 +56,23 @@ test("a new campaign is created from an adventure in the local 5etools copy", as
   await expect(
     page.getByText(/2 monsters added to the Bestiary; 2 not found/),
   ).toBeVisible();
+  await expect(
+    page.getByText(/2 maps added to the notes; 1 not in the local copy/),
+  ).toBeVisible();
   await menu.getByRole("button", { name: "Bestiary", exact: true }).click();
   await expect(page.getByText("Offline drake").first()).toBeVisible();
   await expect(page.getByText("Offline wyrmling").first()).toBeVisible();
   await menu.getByRole("button", { name: "Sessions", exact: true }).click();
   await expect(page.getByText("The Cave").first()).toBeVisible();
   await expect(page.getByText("The Village").first()).toBeVisible();
+  await page.getByText("The Cave").first().click();
+  await expect(page.locator('img[alt="Cave Map"]').first()).toBeVisible();
+  await expect(
+    page.locator('img[alt="Cave Map (player version)"]').first(),
+  ).toBeVisible();
+  await page.screenshot({
+    path: process.env.ADVENTURE_SCREENSHOT ?? "test-results/adventure-maps.png",
+  });
   await menu.getByRole("button", { name: "Story", exact: true }).click();
   await expect(page.getByText("Area 1: Entrance")).toHaveCount(0);
 });

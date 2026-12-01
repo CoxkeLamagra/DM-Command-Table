@@ -12,10 +12,11 @@ import { pathToFileURL } from "node:url";
 
 // Separate root-owned service. The socket grants only status and a fixed update
 // action; client data never supplies an executable, argument or environment.
-// It also runs the fixed 5etools helper (`check` or `update`) for the local
-// bestiary data and token checkouts, as a separate job with its own state.
+// It also runs the fixed 5etools helper (`check`, `update` or `maps`) for the
+// local bestiary data and image checkouts, as a separate job with its own
+// state. `maps` adds the adventure maps to the image checkout (opt-in, large).
 /** @typedef {import("node:child_process").ChildProcessByStdio<null, import("node:stream").Readable, import("node:stream").Readable>} Child */
-/** @param {{ statePath: string, launch?: (mode: "check" | "update") => Child }} options */
+/** @param {{ statePath: string, launch?: (mode: "check" | "update" | "maps") => Child }} options */
 export function createCatalogueRunner({
   statePath,
   launch = (mode) =>
@@ -23,7 +24,8 @@ export function createCatalogueRunner({
       "/usr/bin/timeout",
       [
         "--signal=KILL",
-        "1800",
+        // Adding all adventure maps downloads about 2.5 GB.
+        mode === "maps" ? "5400" : "1800",
         "/usr/bin/node",
         "/usr/local/lib/dm-command-table/update-5etools.mjs",
         mode,
@@ -91,6 +93,7 @@ export function createCatalogueRunner({
       previous: text(value.previous, 64),
       version: text(value.version, 40),
       shallow: typeof value.shallow === "boolean" ? value.shallow : null,
+      maps: typeof value.maps === "boolean" ? value.maps : null,
       message: text(value.message, 1000),
     };
   }
@@ -167,7 +170,7 @@ export function createCatalogueRunner({
   return { start, state: () => job };
 }
 
-/** @param {{ socketPath: string, statePath: string, target?: string, catalogueStatePath?: string, launchCatalogue?: (mode: "check" | "update") => Child, launch?: () => Child }} options */
+/** @param {{ socketPath: string, statePath: string, target?: string, catalogueStatePath?: string, launchCatalogue?: (mode: "check" | "update" | "maps") => Child, launch?: () => Child }} options */
 export function createUpdateBroker({
   socketPath,
   statePath,
@@ -292,13 +295,15 @@ export function createUpdateBroker({
       catalogue.start("check", actor);
     else if (request.action === "catalogue-update" && actor)
       catalogue.start("update", actor);
+    else if (request.action === "catalogue-maps" && actor)
+      catalogue.start("maps", actor);
     else if (!(request.action === "status" && keys === "action"))
       throw new Error("Invalid request");
     return structuredClone({
       available: true,
       target,
       job,
-      catalogue: { job: catalogue.state() },
+      catalogue: { job: catalogue.state(), features: ["maps"] },
     });
   }
   let connections = 0;

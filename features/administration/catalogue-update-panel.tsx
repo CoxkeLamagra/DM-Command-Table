@@ -10,7 +10,7 @@ import type {
 
 const names: Record<CatalogueRepository["id"], string> = {
   bestiary: "Bestiary data",
-  tokens: "Monster tokens",
+  tokens: "Monster tokens and maps",
 };
 
 const short = (commit: string | null) => (commit ? commit.slice(0, 10) : "—");
@@ -75,11 +75,18 @@ export function CatalogueUpdatePanel() {
     };
   }, []);
 
-  async function run(action: "check" | "update") {
+  async function run(action: "check" | "update" | "maps") {
     if (
       action === "update" &&
       !confirm(
         "Download the latest 5etools bestiary data and tokens on the server? The application keeps running; new data is used from the next search.",
+      )
+    )
+      return;
+    if (
+      action === "maps" &&
+      !confirm(
+        "Download all adventure maps to the server? This downloads about 2.5 GB and uses about 5 GB of disk space. The application keeps running.",
       )
     )
       return;
@@ -106,6 +113,10 @@ export function CatalogueUpdatePanel() {
     : (job?.checked ?? []);
   const updatable = repositories.some((item) => item.status === "available");
   const ready = Boolean(state?.available && state.supported);
+  const images = repositories.find((item) => item.id === "tokens");
+  // Offer the maps once a check found an image checkout without them.
+  const mapsMissing =
+    Boolean(images?.local) && images?.maps === false && !running;
 
   return (
     <section
@@ -118,11 +129,12 @@ export function CatalogueUpdatePanel() {
             id="catalogue-updates-heading"
             className="font-serif text-xl text-amber-200"
           >
-            5etools bestiary and tokens
+            5etools bestiary, tokens and maps
           </h2>
           <p className="mt-1 text-sm text-stone-400">
             Check the server&apos;s local 5etools copy against GitHub and pull
-            new monsters and tokens. The application keeps running.
+            new monsters, tokens and adventure maps. The application keeps
+            running.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -198,6 +210,13 @@ export function CatalogueUpdatePanel() {
                     : ""}
                 </p>
               )}
+              {item.id === "tokens" && typeof item.maps === "boolean" && (
+                <p className="text-xs text-stone-400">
+                  {item.maps
+                    ? "Adventure maps installed."
+                    : "Adventure maps not installed."}
+                </p>
+              )}
               {item.message && (
                 <p className="text-xs text-stone-300">{item.message}</p>
               )}
@@ -205,14 +224,45 @@ export function CatalogueUpdatePanel() {
           ))}
         </ul>
       )}
+      {(mapsMissing || (running && job?.mode === "maps")) && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded border border-white/10 p-3 text-sm">
+          <p className="max-w-xl text-stone-300">
+            <strong>Adventure maps</strong> let <em>From adventure</em> put the
+            maps in the session notes. Downloading them takes about 2.5 GB and
+            about 5 GB of disk space; later updates keep them current.
+            {state && !state.mapsSupported && (
+              <>
+                {" "}
+                Run{" "}
+                <code>
+                  bash
+                  /opt/dm-command-table/current/deploy/debian-13/install-gui-updater
+                </code>{" "}
+                once as root first.
+              </>
+            )}
+          </p>
+          <Button
+            variant="outline"
+            disabled={!ready || !state?.mapsSupported || busy || running}
+            onClick={() => run("maps")}
+          >
+            {running && job?.mode === "maps"
+              ? "Downloading maps…"
+              : "Download adventure maps"}
+          </Button>
+        </div>
+      )}
       {job && (
         <div className="mt-3 space-y-2">
           <p className="text-xs text-stone-400" role="status">
             {running
-              ? job.mode === "update"
-                ? "Updating… large token downloads can take several minutes."
-                : "Checking GitHub…"
-              : `${job.mode === "update" ? "Update" : "Check"} ${
+              ? job.mode === "maps"
+                ? "Downloading the adventure maps… this can take a long time."
+                : job.mode === "update"
+                  ? "Updating… large token downloads can take several minutes."
+                  : "Checking GitHub…"
+              : `${job.mode === "maps" ? "Map download" : job.mode === "update" ? "Update" : "Check"} ${
                   job.status === "succeeded"
                     ? "finished"
                     : job.status === "interrupted"

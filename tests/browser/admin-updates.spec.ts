@@ -87,10 +87,12 @@ test("5etools update endpoints require administrator access and accept only fixe
   expect(await state.json()).toEqual({
     available: false,
     supported: false,
+    mapsSupported: false,
     job: null,
   });
   for (const data of [
     { action: "pull" },
+    { action: "maps", folder: "/etc" },
     { action: "update", path: "/etc" },
     { action: "check", remote: "https://attacker.invalid/x.git" },
   ])
@@ -128,7 +130,7 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "5etools bestiary and tokens" }),
+    page.getByRole("heading", { name: "5etools bestiary, tokens and maps" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Check for updates", exact: true }),
@@ -324,6 +326,21 @@ test("5etools panel checks, updates and shows each checkout's result", async ({
         checkedAt: null,
         checked: (job?.checked as unknown[]) ?? [],
       };
+    } else if (job?.status === "running" && job.mode === "maps") {
+      const checked = [
+        repository("bestiary", "current"),
+        repository("tokens", "updated", { maps: true }),
+      ];
+      job = {
+        ...job,
+        status: "succeeded",
+        finishedAt: Date.now(),
+        exitCode: 0,
+        log: "Tokens and maps: adventure maps added.\n",
+        repositories: checked,
+        checked,
+        checkedAt: Date.now(),
+      };
     } else if (job?.status === "running") {
       const updating = job.mode === "update";
       const checked = updating
@@ -332,11 +349,11 @@ test("5etools panel checks, updates and shows each checkout's result", async ({
               local: "b".repeat(40),
               previous: "a".repeat(40),
             }),
-            repository("tokens", "current"),
+            repository("tokens", "current", { maps: false }),
           ]
         : [
             repository("bestiary", "available"),
-            repository("tokens", "current"),
+            repository("tokens", "current", { maps: false }),
           ];
       job = {
         ...job,
@@ -351,7 +368,9 @@ test("5etools panel checks, updates and shows each checkout's result", async ({
         checkedAt: Date.now(),
       };
     }
-    await route.fulfill({ json: { available: true, supported: true, job } });
+    await route.fulfill({
+      json: { available: true, supported: true, mapsSupported: true, job },
+    });
   });
   page.on("dialog", (dialog) => dialog.accept());
   await page.goto("/");
@@ -362,7 +381,7 @@ test("5etools panel checks, updates and shows each checkout's result", async ({
     .getByRole("button", { name: "Administration", exact: true })
     .click();
   const panel = page.getByRole("region", {
-    name: "5etools bestiary and tokens",
+    name: "5etools bestiary, tokens and maps",
   });
   const update = panel.getByRole("button", {
     name: "Update bestiary and tokens",
@@ -385,5 +404,14 @@ test("5etools panel checks, updates and shows each checkout's result", async ({
     panel.getByText("was aaaaaaaaaa", { exact: false }),
   ).toBeVisible();
   await expect(update).toBeDisabled();
-  expect(posted).toEqual(["check", "update"]);
+  // The image checkout has no adventure maps yet: offer the download.
+  await expect(panel.getByText("Adventure maps not installed.")).toBeVisible();
+  await panel
+    .getByRole("button", { name: "Download adventure maps", exact: true })
+    .click();
+  await expect(panel.getByText("Adventure maps installed.")).toBeVisible();
+  await expect(
+    panel.getByRole("button", { name: "Download adventure maps" }),
+  ).toHaveCount(0);
+  expect(posted).toEqual(["check", "update", "maps"]);
 });

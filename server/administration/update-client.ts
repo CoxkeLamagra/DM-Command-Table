@@ -3,7 +3,11 @@ import { StringDecoder } from "node:string_decoder";
 import type { UpdateState } from "../../domain/updates.ts";
 
 export type UpdateServiceAction =
-  "status" | "start" | "catalogue-check" | "catalogue-update";
+  | "status"
+  | "start"
+  | "catalogue-check"
+  | "catalogue-update"
+  | "catalogue-maps";
 
 // One newline-delimited response. The deadline includes connect and receive time;
 // packet activity must not extend a status request indefinitely.

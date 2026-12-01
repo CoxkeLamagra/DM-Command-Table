@@ -2,13 +2,17 @@
  * Renders 5etools adventure entries as rich-text HTML that fits the notes
  * policy (p, div, span, b, strong, i, em, u, font, br, ul, ol, li).
  * Headings become bold paragraphs, tables become lists, read-aloud boxes get
- * a coloured label, and maps and images are replaced by a short note because
- * images are not part of the local copy. Unknown entry types fall back to
- * their nested entries, so new 5etools formats degrade to plain text.
+ * a coloured label, and maps are shown when they were stored for the campaign
+ * (see renderWithMaps); other images become a short note. Unknown entry types
+ * fall back to their nested entries, so new 5etools formats degrade to plain
+ * text.
  */
+
+import { mapPath } from "./adventure-maps.ts";
 
 const READ_ALOUD_COLOR = "#8ec5ff";
 const SECTION_COLOR = "#f0c674";
+const MAP_COLOR = "#b5e3a1";
 const MAX_DEPTH = 40;
 
 export function escapeHtml(value: string): string {
@@ -197,14 +201,52 @@ function listItem(item: unknown, depth: number): string {
   return rendered ? `<li>${rendered}</li>` : "";
 }
 
+// Stored map images for the render in progress (local path → image URL).
+let storedMaps: ReadonlyMap<string, string> = new Map();
+// Title of the last DM map, for its "Player Version" that follows.
+let lastMapTitle = "";
+
+/** Renders with the given stored maps shown as images instead of notes. */
+export function renderWithMaps<T>(
+  maps: ReadonlyMap<string, string>,
+  render: () => T,
+): T {
+  const previous = storedMaps;
+  storedMaps = maps;
+  lastMapTitle = "";
+  try {
+    return render();
+  } finally {
+    storedMaps = previous;
+  }
+}
+
+const imageTitle = (entry: Entry) =>
+  typeof entry.title === "string" && entry.title.trim()
+    ? entry.title
+    : typeof entry.altText === "string" && entry.altText.trim()
+      ? entry.altText
+      : "";
+
 function imageNote(entry: Entry): string {
-  const title =
-    typeof entry.title === "string" && entry.title.trim()
-      ? entry.title
-      : typeof entry.altText === "string" && entry.altText.trim()
-        ? entry.altText
-        : "";
-  const kind = entry.imageType === "map" ? "Map" : "Image";
+  const title = imageTitle(entry);
+  const path = mapPath(entry);
+  const url = path ? storedMaps.get(path) : undefined;
+  if (entry.imageType === "map" && title) lastMapTitle = title;
+  if (url) {
+    const generic = !title || /^player version$/i.test(title.trim());
+    const label = renderInline(
+      entry.imageType === "mapPlayer"
+        ? `${generic ? lastMapTitle || "Map" : title} (player version)`
+        : title || "Map",
+    );
+    const alt = label.replace(/<[^>]*>/g, "").replace(/"/g, "&quot;");
+    return `<p><font color="${MAP_COLOR}"><strong>${label}</strong></font></p><p><img src="${url}" alt="${alt}"></p>`;
+  }
+  const kind =
+    entry.imageType === "map" || entry.imageType === "mapPlayer"
+      ? "Map"
+      : "Image";
   return `<p><em>(${kind}${title ? `: ${renderInline(title)}` : ""}, not included)</em></p>`;
 }
 

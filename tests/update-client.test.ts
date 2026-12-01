@@ -122,10 +122,20 @@ test("5etools status reports an older broker as unsupported", async () => {
   assert.deepEqual(catalogueState({ available: true, job: null }), {
     available: true,
     supported: false,
+    mapsSupported: false,
     job: null,
   });
+  // A 12.5–12.7 broker updates 5etools but cannot add the maps.
   assert.deepEqual(
     catalogueState({ available: true, job: null, catalogue: { job: null } }),
-    { available: true, supported: true, job: null },
+    { available: true, supported: true, mapsSupported: false, job: null },
+  );
+  assert.deepEqual(
+    catalogueState({
+      available: true,
+      job: null,
+      catalogue: { job: null, features: ["maps"] },
+    }),
+    { available: true, supported: true, mapsSupported: true, job: null },
   );
 });

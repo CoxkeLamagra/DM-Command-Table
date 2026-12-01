@@ -40,6 +40,18 @@
                   }
                 },
                 {
+                  "type": "image",
+                  "imageType": "mapPlayer",
+                  "title": "Player Version",
+                  "href": {
+                    "type": "internal",
+                    "path": "adventure/TST/cave-player.webp"
+                  },
+                  "mapParent": {
+                    "id": "cave"
+                  }
+                },
+                {
                   "type": "list",
                   "items": [
                     "A rusty key",
@@ -86,7 +98,24 @@
           "name": "The Village",
           "entries": [
             "A quiet village without named sections.",
-            "An {@creature Offline drake|LOCAL} guards two {@creature offline wyrmling|local|wyrmlings}; a {@creature Missing beast|LOCAL} is only a rumour."
+            "An {@creature Offline drake|LOCAL} guards two {@creature offline wyrmling|local|wyrmlings}; a {@creature Missing beast|LOCAL} is only a rumour.",
+            {
+              "type": "image",
+              "imageType": "map",
+              "title": "Village Map",
+              "href": {
+                "type": "internal",
+                "path": "adventure/TST/village.webp"
+              }
+            },
+            {
+              "type": "image",
+              "title": "Village Elder",
+              "href": {
+                "type": "internal",
+                "path": "adventure/TST/elder.webp"
+              }
+            }
           ]
         },
         {

@@ -4,10 +4,11 @@ set +x
 set -euo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-RELEASE=v12.7.0
+RELEASE=v12.8.0
 REPOSITORY=https://github.com/CoxkeLamagra/DM-Command-Table.git
 RESUME=false
 WITH_5ETOOLS=true
+WITH_MAPS=true
 # Local 5etools copy read by Bestiary -> Import monsters and updated from
 # Administration by the update broker (DM_COMMAND_TABLE_5ETOOLS_PATH default).
 FIVEETOOLS_DATA=/opt/5etools-src
@@ -18,12 +19,14 @@ while [[ $# -gt 0 ]]; do
   case $1 in
     --resume) RESUME=true; shift ;;
     --without-5etools) WITH_5ETOOLS=false; shift ;;
+    --without-adventure-maps) WITH_MAPS=false; shift ;;
     --release) [[ $# -ge 2 ]] || { echo 'Use --help for usage.' >&2; exit 1; }; RELEASE=$2; shift 2 ;;
     --help)
-      echo 'Usage: bash install-dm-command-table [--resume] [--release v12.MINOR.PATCH] [--without-5etools]'
+      echo 'Usage: bash install-dm-command-table [--resume] [--release v12.MINOR.PATCH] [--without-5etools] [--without-adventure-maps]'
       echo 'Fresh Debian 13/systemd installation only. Installs prerequisites, application, the local 5etools'
-      echo 'bestiary and tokens, backups and automatic GUI updates.'
-      echo '--without-5etools skips the 5etools copy (about 1.7 GiB); Import monsters then uses dnd5e.lamagra.link.'
+      echo 'bestiary, tokens and adventure maps, backups and automatic GUI updates.'
+      echo '--without-5etools skips the 5etools copy (about 1.7 GiB, plus 5 GiB of maps); Import monsters then uses dnd5e.lamagra.link.'
+      echo '--without-adventure-maps skips the adventure maps (about 2.5 GB download, 5 GiB on disk); add them later from Administration.'
       exit 0 ;;
     *) echo 'Use --help for usage.' >&2; exit 1 ;;
   esac
@@ -113,7 +116,7 @@ build_run() {
 cd "$BUILD"
 [[ $(build_run /usr/bin/pnpm --version) == 11.25.0 ]]
 if [[ $WITH_5ETOOLS == true ]]; then
-  step '5etools bestiary and tokens'
+  step '5etools bestiary, tokens and adventure maps'
   # Root-owned, world-readable shallow clones: the service reads them as dmct and
   # the update broker keeps them current from Administration. Each clone goes to
   # a .partial folder first, so an existing folder is always a complete clone and
@@ -142,9 +145,13 @@ if [[ $WITH_5ETOOLS == true ]]; then
     if [[ -e $FIVEETOOLS_IMAGES || -L $FIVEETOOLS_IMAGES ]]; then
       echo "Keeping the existing $FIVEETOOLS_IMAGES."
     else
-      # Only the monster tokens (bestiary/tokens), not the whole image repository.
-      clone_5etools "$FIVEETOOLS_IMAGES" "$FIVEETOOLS_IMAGES_REPOSITORY" 2048 --filter=blob:none --sparse
-      (umask 022; /usr/bin/git -C "$FIVEETOOLS_IMAGES.partial" sparse-checkout set bestiary/tokens)
+      # Only the monster tokens (bestiary/tokens) and adventure maps (adventure,
+      # about 2.5 GB), not the whole image repository.
+      IMAGE_FOLDERS=(bestiary/tokens)
+      IMAGE_SPACE=2048
+      if [[ $WITH_MAPS == true ]]; then IMAGE_FOLDERS+=(adventure); IMAGE_SPACE=8192; fi
+      clone_5etools "$FIVEETOOLS_IMAGES" "$FIVEETOOLS_IMAGES_REPOSITORY" "$IMAGE_SPACE" --filter=blob:none --sparse
+      (umask 022; /usr/bin/git -C "$FIVEETOOLS_IMAGES.partial" sparse-checkout set "${IMAGE_FOLDERS[@]}")
       mv -T -- "$FIVEETOOLS_IMAGES.partial" "$FIVEETOOLS_IMAGES"
     fi
     ln -s "$FIVEETOOLS_IMAGES" "$FIVEETOOLS_DATA/img"
@@ -215,8 +222,8 @@ systemctl list-timers dm-command-table-backup.timer --no-pager
 step 'Installation complete'
 echo "Installed DM Command Table $VERSION. Automatic GUI updates are enabled."
 if [[ $WITH_5ETOOLS == true ]]; then
-  echo "Import monsters searches the local 5etools copy in $FIVEETOOLS_DATA (tokens: $FIVEETOOLS_IMAGES)."
-  echo 'Update it from Administration → Update application → 5etools bestiary and tokens.'
+  echo "Import monsters and From adventure use the local 5etools copy in $FIVEETOOLS_DATA (tokens and maps: $FIVEETOOLS_IMAGES)."
+  echo 'Update it from Administration → Update application → 5etools bestiary, tokens and maps.'
 fi
 echo 'Open http://<LXC-IP>/ from your LAN browser and choose Register to create the first administrator.'
 echo "LXC addresses: $(hostname -I)"

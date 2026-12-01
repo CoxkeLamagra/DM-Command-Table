@@ -15,11 +15,16 @@ import { pathToFileURL } from "node:url";
 // image folder `img/` (usually a sparse clone of 5etools-img holding
 // bestiary/tokens, linked as img). Started by the root update broker with a
 // fixed mode; Git runs as the owner of each checkout, never on client input.
+// Mode `maps` adds the adventure maps (adventure/, about 2.5 GB) to the sparse
+// image checkout; later updates keep them current like the tokens.
 // Each repository's result is printed as one `@@REPO <json>` line.
 
 export const DEFAULT_ROOT = "/opt/5etools-src";
 const SAFE_PATH = /^\/[A-Za-z0-9._/-]{1,255}$/;
-const GIT_TIMEOUT_MS = 30 * 60 * 1000;
+const GIT_TIMEOUT_MS = 85 * 60 * 1000;
+/** Free space needed before adding the maps: about 5.1 GiB plus headroom. */
+export const MAPS_MINIMUM_FREE_MB = 7168;
+export const MAPS_FOLDER = "adventure";
 
 /** The data folder from the application's environment file, or the default. */
 export function configuredRoot(environmentText = "") {
@@ -198,6 +203,9 @@ async function describe(repo, run) {
     localDate: date,
     shallow: shallow === "true",
     version: repo.id === "bestiary" ? packageVersion(repo.toplevel) : null,
+    ...(repo.id === "tokens"
+      ? { maps: existsSync(path.join(repo.toplevel, MAPS_FOLDER)) }
+      : {}),
   };
 }
 
@@ -280,6 +288,56 @@ export async function update(repo, { git = defaultGit, minimumFreeMb, log }) {
   };
 }
 
+/**
+ * Adds the adventure maps to a sparse image checkout. A full checkout already
+ * has them. Refuses without enough free disk space or with local changes.
+ */
+export async function addMaps(
+  repo,
+  { git = defaultGit, log, minimumFreeMb = MAPS_MINIMUM_FREE_MB },
+) {
+  const owner = ownerOf(repo.toplevel);
+  const run = (args) => git(repo.toplevel, args, owner);
+  const before = await describe(repo, run);
+  if (before.maps)
+    return { id: repo.id, path: repo.toplevel, ...before, status: "current" };
+  let sparse = false;
+  try {
+    sparse = (await run(["config", "--get", "core.sparseCheckout"])) === "true";
+  } catch {
+    sparse = false;
+  }
+  if (!sparse)
+    throw new Error(
+      `${repo.toplevel} is not a sparse checkout and has no ${MAPS_FOLDER} folder, so the maps cannot be added from here.`,
+    );
+  const available = freeMb(repo.toplevel);
+  if (available < minimumFreeMb)
+    throw new Error(
+      `Not enough free disk space for the adventure maps: ${available} MiB free on the disk holding ${repo.toplevel}, at least ${minimumFreeMb} MiB needed. Nothing was changed.`,
+    );
+  if (await run(["status", "--porcelain", "--untracked-files=no"]))
+    throw new Error(
+      `${repo.toplevel} has local changes to tracked files. Commit, stash or discard them on the server, then retry. Nothing was changed.`,
+    );
+  log(
+    `Downloading the adventure maps into ${repo.toplevel} (about 2.5 GB; this can take a while)…`,
+  );
+  await run(["sparse-checkout", "add", MAPS_FOLDER]);
+  const after = await describe(repo, run);
+  if (!after.maps)
+    throw new Error(`Git finished but ${MAPS_FOLDER} is still missing.`);
+  return {
+    id: repo.id,
+    path: repo.toplevel,
+    branch: null,
+    ...after,
+    status: "updated",
+    previous: before.local,
+    remote: after.local,
+  };
+}
+
 /** Makes sure the application account can read what Git wrote. */
 async function ensureReadable(folder, account, log) {
   if (!account || !existsSync(folder)) return;
@@ -314,13 +372,14 @@ function accountId(name) {
 
 /**
  * Runs `check` or `update` for every repository and prints the results.
- * @param {{ mode: "check" | "update", root: string, git?: typeof defaultGit, minimumFreeMb?: number, account?: { uid: number, gid: number } | null, print?: (line: string) => void }} options
+ * @param {{ mode: "check" | "update" | "maps", root: string, git?: typeof defaultGit, minimumFreeMb?: number, mapsMinimumFreeMb?: number, account?: { uid: number, gid: number } | null, print?: (line: string) => void }} options
  */
 export async function run({
   mode,
   root,
   git = defaultGit,
   minimumFreeMb = 1024,
+  mapsMinimumFreeMb = MAPS_MINIMUM_FREE_MB,
   account = null,
   print = (line) => process.stdout.write(line + "\n"),
 }) {
@@ -338,12 +397,18 @@ export async function run({
       log(repo.message);
       continue;
     }
-    const name = repo.id === "bestiary" ? "Bestiary data" : "Tokens";
+    const name = repo.id === "bestiary" ? "Bestiary data" : "Tokens and maps";
     try {
       const result =
         mode === "update"
           ? await update(repo, { git, minimumFreeMb, log })
-          : await check(repo, git);
+          : mode === "maps" && repo.id === "tokens"
+            ? await addMaps(repo, {
+                git,
+                log,
+                minimumFreeMb: mapsMinimumFreeMb,
+              })
+            : await check(repo, git);
       if (mode === "update") {
         const readable =
           repo.id === "bestiary"
@@ -351,13 +416,21 @@ export async function run({
             : path.join(repo.toplevel, "bestiary");
         await ensureReadable(readable, account, log);
       }
+      if (repo.id === "tokens" && mode !== "check" && result.maps)
+        await ensureReadable(
+          path.join(repo.toplevel, MAPS_FOLDER),
+          account,
+          log,
+        );
       report(result);
       log(
         `${name}: ${
           result.status === "current"
             ? "up to date"
             : result.status === "updated"
-              ? `updated ${result.previous.slice(0, 10)} → ${result.local.slice(0, 10)}`
+              ? mode === "maps"
+                ? "adventure maps added"
+                : `updated ${result.previous.slice(0, 10)} → ${result.local.slice(0, 10)}`
               : `update available (${result.local.slice(0, 10)} → ${result.remote.slice(0, 10)})`
         }.`,
       );
@@ -378,8 +451,8 @@ if (
   if (process.getuid?.() !== 0)
     throw new Error("The 5etools updater must run as root.");
   const mode = process.argv[2];
-  if (process.argv.length !== 3 || !["check", "update"].includes(mode))
-    throw new Error("Usage: update-5etools.mjs check|update");
+  if (process.argv.length !== 3 || !["check", "update", "maps"].includes(mode))
+    throw new Error("Usage: update-5etools.mjs check|update|maps");
   process.umask(0o022);
   let environment = "";
   try {

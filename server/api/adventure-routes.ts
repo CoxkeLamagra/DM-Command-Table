@@ -9,6 +9,12 @@ import {
   importAdventureMonsters,
 } from "../adventures/adventure-monsters.ts";
 import {
+  collectMaps,
+  hasLocalMaps,
+  MAP_BATCH,
+  storeAdventureMaps,
+} from "../adventures/adventure-maps.ts";
+import {
   listLocalAdventures,
   readLocalAdventure,
 } from "../adventures/adventure-source.ts";
@@ -25,16 +31,33 @@ export async function listAdventures() {
   return apiJson(await listLocalAdventures());
 }
 
-/** Chapters of one adventure with their default roles and sections. */
+/**
+ * Chapters of one adventure with their default roles, sections, creatures and
+ * maps; `mapsAvailable` says whether the local copy holds its map images.
+ */
 export async function getAdventure({ params }: RouteInput) {
   const file = await readLocalAdventure(params.id);
-  return file ? apiJson(previewAdventure(file)) : notFound();
+  if (!file) return notFound();
+  const preview = previewAdventure(file);
+  return apiJson({
+    ...preview,
+    mapsAvailable: await hasLocalMaps(
+      preview.chapters.flatMap((chapter) => chapter.maps),
+    ),
+  });
 }
+
+const MAP_URL = /^\/api\/screenshots\/[0-9a-f-]{36}$/i;
 
 const createSchema = z.object({
   name: z.string().trim().max(120).optional(),
   /** Also add the creatures the included chapters refer to, to the Bestiary. */
   monsters: z.boolean().default(false),
+  /** Maps stored with POST …/maps: local path → stored image URL. */
+  maps: z
+    .record(z.string().max(300), z.string().regex(MAP_URL))
+    .refine((value) => Object.keys(value).length <= 500)
+    .default({}),
   chapters: z
     .array(
       z.object({
@@ -46,9 +69,44 @@ const createSchema = z.object({
     .default([]),
 });
 
+const mapsSchema = z.object({
+  paths: z.array(z.string().min(1).max(300)).min(1).max(MAP_BATCH),
+});
+
 /**
- * Creates a new campaign owned by the caller from one adventure, optionally
- * with the adventure's monsters (`monsters: { imported, missing, withoutToken }`).
+ * Copies up to MAP_BATCH of the adventure's maps into the caller's images and
+ * returns `{ images: { path: url }, stored, missing, failed, error }`. The
+ * dialog calls it in batches, so each request stays well within proxy
+ * timeouts, then passes `images` to the campaign creation.
+ */
+export async function storeAdventureMapBatch({
+  request,
+  database,
+  context,
+  params,
+}: RouteInput) {
+  const { paths } = parseInput(mapsSchema, await jsonBody(request));
+  const file = await readLocalAdventure(params.id);
+  if (!file) return notFound();
+  const known = new Set(collectMaps(file.data));
+  const result = await storeAdventureMaps(
+    database,
+    context.userId,
+    [...new Set(paths)].filter((path) => known.has(path)),
+  );
+  return apiJson({
+    images: Object.fromEntries(result.images),
+    stored: result.stored,
+    missing: result.missing + paths.filter((path) => !known.has(path)).length,
+    failed: result.failed,
+    error: result.error,
+  });
+}
+
+/**
+ * Creates a new campaign owned by the caller from one adventure, with the
+ * maps stored beforehand shown in its notes, and optionally the adventure's
+ * monsters (`monsters: { imported, missing, withoutToken }`).
  */
 export async function createAdventureCampaign({
   request,
@@ -59,10 +117,15 @@ export async function createAdventureCampaign({
   const input = parseInput(createSchema, await jsonBody(request));
   const file = await readLocalAdventure(params.id);
   if (!file) return notFound();
+  const known = new Set(collectMaps(file.data));
+  const maps = new Map(
+    Object.entries(input.maps).filter(([path]) => known.has(path)),
+  );
+  // Images the caller cannot open are dropped when the notes are saved.
   const campaign = importCampaign(
     database,
     context.userId,
-    buildAdventureCampaign(file, input.chapters, input.name),
+    buildAdventureCampaign(file, input.chapters, input.name, maps),
     { keepName: true },
   );
   const monsters = input.monsters
