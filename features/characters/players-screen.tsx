@@ -243,16 +243,16 @@ export function PlayersScreen({
               </Button>
             )}
             {editable && (
-              <Button onClick={() => add("npc")} disabled={busy}>
+              <Button
+                variant="outline"
+                onClick={() => add("npc")}
+                disabled={busy}
+              >
                 <Plus /> NPC
               </Button>
             )}
             {editable && (
-              <Button
-                onClick={() => add("player")}
-                disabled={busy}
-                className="bg-amber-300 text-black hover:bg-amber-200"
-              >
+              <Button onClick={() => add("player")} disabled={busy}>
                 <Plus /> Player
               </Button>
             )}

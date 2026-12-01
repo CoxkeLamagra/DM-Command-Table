@@ -55,7 +55,7 @@ export function AuthScreen({
         className="w-full max-w-md rounded-2xl border border-white/10 bg-[#11141b] p-6 shadow-2xl"
       >
         <div className="flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-xl bg-amber-300 text-black">
+          <span className="grid size-11 place-items-center rounded-xl bg-primary text-primary-foreground">
             <Swords />
           </span>
           <div>
@@ -124,11 +124,7 @@ export function AuthScreen({
             {error}
           </p>
         )}
-        <Button
-          type="submit"
-          className="mt-5 w-full bg-amber-300 text-black hover:bg-amber-200"
-          disabled={busy}
-        >
+        <Button type="submit" className="mt-5 w-full" disabled={busy}>
           <ShieldCheck />{" "}
           {busy
             ? "Please wait…"

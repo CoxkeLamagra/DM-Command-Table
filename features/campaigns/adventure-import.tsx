@@ -424,7 +424,6 @@ export function AdventureImportDialog({
                 <ArrowLeft /> Back
               </Button>
               <Button
-                className="bg-amber-300 text-black hover:bg-amber-200"
                 disabled={busy || sessionCount === 0}
                 onClick={() => void create()}
               >

@@ -298,7 +298,7 @@ export function Shell() {
           className={`flex h-20 items-center gap-3 border-b border-white/10 px-5 ${sidebarCollapsed ? "lg:justify-center lg:px-3" : ""}`}
         >
           <span
-            className={`grid size-10 shrink-0 place-items-center rounded-xl bg-amber-300 text-black ${labelClass}`}
+            className={`grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground ${labelClass}`}
           >
             <Swords />
           </span>
@@ -425,7 +425,7 @@ export function Shell() {
                 setSection(item.id);
                 setMenuOpen(false);
               }}
-              className={`flex w-full items-center gap-3 rounded-lg ${sidebarCollapsed ? "lg:justify-center" : ""} px-3 py-2.5 text-left text-sm transition ${section === item.id ? "bg-amber-300 text-black" : "text-stone-400 hover:bg-white/5 hover:text-stone-100"}`}
+              className={`flex w-full items-center gap-3 rounded-lg ${sidebarCollapsed ? "lg:justify-center" : ""} px-3 py-2.5 text-left text-sm transition ${section === item.id ? "bg-primary text-primary-foreground" : "text-stone-400 hover:bg-white/5 hover:text-stone-100"}`}
             >
               <item.icon className="size-4" />
               <span className={labelClass}>{item.label}</span>
