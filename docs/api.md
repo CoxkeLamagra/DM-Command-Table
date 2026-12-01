@@ -12,6 +12,9 @@ Records use UUID IDs. Revisioned updates submit the last received `revision`; a 
 | ------------------ | -------------------------------------------------- | -------------------------------------------------------------------- |
 | GET, POST          | `/api/campaigns`                                   | List accessible campaigns (`archived=true` optional) or create       |
 | POST               | `/api/campaigns/import`                            | Import portable campaign JSON or an image-inclusive campaign package |
+| GET                | `/api/adventures`                                  | Adventures in the local 5etools copy: `{ available, adventures }`    |
+| GET                | `/api/adventures/:id`                              | One adventure's chapters with default roles and section names        |
+| POST               | `/api/adventures/:id/campaign`                     | New campaign from an adventure (`name`, `chapters[{index, role}]`)   |
 | GET, PATCH, DELETE | `C`                                                | Read, revisioned update or owner delete                              |
 | POST               | `C/copy`                                           | Copy with `mode: "campaign"` or `"template"`                         |
 | GET                | `C/export`                                         | Portable campaign JSON; image references only                        |
@@ -28,6 +31,8 @@ Records use UUID IDs. Revisioned updates submit the last received `revision`; a 
 | GET                | `C/search?q=...&type=...`                          | Local search; type is all/session/story/player/npc/monster           |
 | GET, POST          | `/api/templates`                                   | List or save personal templates                                      |
 | DELETE             | `/api/templates/:templateId`                       | Delete a personal template                                           |
+
+Adventure routes read `data/adventures.json` and `data/adventure/adventure-<id>.json` from the local 5etools copy only; without a copy the list reports `available: false` and the other routes return 404. Each chapter's `role` is `session` (one planned session; its named sections become linked story beats), `notes` (appended to the campaign notes) or `skip`; omitted chapters keep their default. The campaign is built as portable campaign JSON and created through the same transaction as `/api/campaigns/import`, owned by the caller, with no link back to 5etools.
 
 Owners control sharing, ownership transfer and campaign deletion. Editors can change campaign content; viewers can read. Templates and administration support are not additional cloud services.
 

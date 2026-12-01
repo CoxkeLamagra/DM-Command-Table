@@ -1,0 +1,31 @@
+{
+  "adventure": [
+    {
+      "name": "The Test Delve",
+      "id": "TST",
+      "source": "TST",
+      "group": "supplement",
+      "storyline": "Testing",
+      "author": "Fixture Team",
+      "published": "2026-01-01",
+      "level": { "start": 1, "end": 3 },
+      "contents": [
+        { "name": "Introduction" },
+        { "name": "The Cave" },
+        { "name": "The Village" },
+        { "name": "Credits" }
+      ]
+    },
+    {
+      "name": "Missing File",
+      "id": "MIA",
+      "source": "MIA",
+      "group": "supplement",
+      "storyline": "Testing",
+      "published": "2026-01-02",
+      "level": { "start": 5, "end": 5 },
+      "contents": [{ "name": "Gone" }]
+    },
+    { "name": "Broken entry without id" }
+  ]
+}

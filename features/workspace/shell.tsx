@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import {
   ArchiveRestore,
   BookOpen,
+  BookMarked,
   BookText,
   Library,
   LogOut,
@@ -26,6 +27,7 @@ import { APPLICATION_VERSION } from "@/lib/version";
 import { DraftAccount } from "../shared/draft-recovery";
 import { clearUserDrafts } from "../shared/draft-storage";
 import { CampaignScreen } from "../campaigns/campaign-screen";
+import { AdventureImportDialog } from "../campaigns/adventure-import";
 import { AuthScreen } from "../identity/auth-screen";
 const SessionsScreen = dynamic(
   () =>
@@ -152,6 +154,7 @@ export function Shell() {
     };
   }, [menuOpen]);
   const labelClass = sidebarCollapsed ? "lg:hidden" : "";
+  const [adventureOpen, setAdventureOpen] = useState(false);
   const [openSessionId, setOpenSessionId] = useState<string>();
   const [openStoryId, setOpenStoryId] = useState<string>();
   const [openPlayerId, setOpenPlayerId] = useState<string>();
@@ -380,6 +383,29 @@ export function Shell() {
             <Plus />
             <span className={labelClass}>New campaign</span>
           </Button>
+          <Button
+            variant="outline"
+            aria-label="New campaign from adventure"
+            title="New campaign from adventure"
+            className={`mt-2 w-full ${sidebarCollapsed ? "lg:px-0" : ""}`}
+            onClick={() => {
+              if (!confirmDiscardChanges()) return;
+              setAdventureOpen(true);
+            }}
+          >
+            <BookMarked />
+            <span className={labelClass}>From adventure</span>
+          </Button>
+          <AdventureImportDialog
+            open={adventureOpen}
+            onOpenChange={setAdventureOpen}
+            onCreated={(campaign) => {
+              workspace.addCampaign(campaign);
+              resetRecordTargets();
+              setSection("campaign");
+              setMenuOpen(false);
+            }}
+          />
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
           {items.map((item) => (

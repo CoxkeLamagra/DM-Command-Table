@@ -46,6 +46,8 @@ Build creates `.next/standalone` plus static/public assets. Packaging copies the
 
 ## Catalogue and deployment
 
+**From adventure** (`features/campaigns/adventure-import.tsx`) lists adventures from the local copy (`server/adventures/adventure-source.ts`, cached by `adventures.json` mtime). `server/adventures/adventure-html.ts` renders 5etools entries as rich text within the notes policy, and `server/adventures/adventure-campaign.ts` turns the chosen chapters into portable campaign JSON that `importCampaign` creates in one transaction.
+
 The import window searches the server's local 5etools copy (`server/bestiary/fiveetools-source.ts`) by default and falls back to the fixed dnd5e.lamagra.link origin, fetched without cookies/referrers. Both sources match queries with `domain/catalogue-search.ts` (same identity, minimum length and 50-result limit). The local index precomputes each monster's search text when `data/bestiary` changes, and each cached bestiary file builds a name/source lookup table on first use, so a search does not rescan whole books. Index/record validation, download limits, source caching and cancellation bound remote work. Null ability sections and choice creature types are supported. Imports create local campaign records.
 
 The Debian installer provisions prerequisites as root, builds as `dmct-build`, deploys verified root-owned code and gives `dmct` write access only to application data. Shared pnpm is publicly executable; tokens remain root-only. Resume accepts only pre-deployment failures without data deletion. Runtime-user readiness checks confirm direct/proxy health, protected endpoints and updater access before token output.
