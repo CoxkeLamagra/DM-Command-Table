@@ -15,7 +15,7 @@ import {
  * Read-only access to a local copy of the 5etools data
  * (https://github.com/5etools-mirror-3/5etools-src), so the bestiary import
  * can search monsters without the browser contacting an outside site.
- * Only `data/bestiary/*.json` and images under `img/` are ever read.
+ * Only `data/bestiary/*.json` and images under `img/` are ever read here.
  */
 export const DEFAULT_FIVEETOOLS_PATH = "/opt/5etools-src";
 const FILE_LIMIT = 32 * 1024 * 1024;
@@ -252,6 +252,27 @@ export async function searchLocalCatalogue(
     if (record) monster.push(await resolveCopy(record, lookup));
   }
   return { available: true, monster };
+}
+
+/**
+ * The complete 5etools record for one creature (`_copy` resolved), or null
+ * when the local copy is missing or does not have it. Used by the adventure
+ * import to add the creatures an adventure refers to.
+ */
+export async function findLocalMonster(
+  name: string,
+  source: string,
+  root?: string,
+): Promise<unknown | null> {
+  const current = await currentIndex(root);
+  const reference = current?.byKey.get(identity(name, source));
+  if (!current || !reference) return null;
+  const record = await findMonster(current.root, reference.file, reference.key);
+  if (!record) return null;
+  return resolveCopy(record, async (otherName, otherSource) => {
+    const other = current.byKey.get(identity(otherName, otherSource));
+    return other ? findMonster(current.root, other.file, other.key) : null;
+  });
 }
 
 /** A token or other image below the local copy's `img/` folder, or null when it is not there. */

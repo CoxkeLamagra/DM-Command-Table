@@ -21,6 +21,8 @@ export type AdventurePreview = {
     name: string;
     role: AdventureChapterRole;
     sections: string[];
+    /** Creatures the chapter refers to, as "name|SOURCE" keys. */
+    creatures: string[];
   }[];
 };
 
@@ -36,18 +38,31 @@ export async function getAdventure(id: string): Promise<AdventurePreview> {
   return requestJson(`/api/adventures/${encodeURIComponent(id)}`);
 }
 
-/** Creates a new campaign from an adventure: one session per "session" chapter. */
+export type AdventureMonsterResult = {
+  imported: number;
+  missing: string[];
+  withoutToken: number;
+};
+
+/**
+ * Creates a new campaign from an adventure: one session per "session" chapter,
+ * and with `monsters` the referenced creatures in its Bestiary.
+ */
 export async function createAdventureCampaign(
   id: string,
   input: {
     name: string;
+    monsters: boolean;
     chapters: { index: number; role: AdventureChapterRole }[];
   },
-): Promise<Campaign> {
-  return (
-    await requestJson<{ campaign: Campaign }>(
-      `/api/adventures/${encodeURIComponent(id)}/campaign`,
-      { ...json("POST", input), signal: AbortSignal.timeout(120_000) },
-    )
-  ).campaign;
+): Promise<{ campaign: Campaign; monsters: AdventureMonsterResult | null }> {
+  const result = await requestJson<{
+    campaign: Campaign;
+    monsters?: AdventureMonsterResult | null;
+  }>(`/api/adventures/${encodeURIComponent(id)}/campaign`, {
+    ...json("POST", input),
+    // Large adventures with monsters convert many tokens on the server.
+    signal: AbortSignal.timeout(300_000),
+  });
+  return { campaign: result.campaign, monsters: result.monsters ?? null };
 }

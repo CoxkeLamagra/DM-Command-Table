@@ -4,7 +4,7 @@ DM Command Table is a self-hosted web application for Dungeon Masters. It keeps 
 
 You run it on your own server, typically a small Debian LXC container on your home network, and use it from any browser. Your accounts and campaign data stay on that server; nothing is stored in the cloud.
 
-Current release: **12.6.1**. See the [Changelog](CHANGELOG.md).
+Current release: **12.7.0**. See the [Changelog](CHANGELOG.md).
 
 ## What you can do with it
 
@@ -48,7 +48,9 @@ The [user guide](docs/user-guide.md) describes every screen and workflow in deta
 - **Campaign notes**: added under a short "Running this adventure" guide. Introductions and overviews go here by default.
 - **Skip**: left out. Credits, appendices and map pages are skipped by default.
 
-The result is an ordinary campaign that no longer depends on 5etools, so you can rename, split or rewrite anything. Maps, images and monsters are not imported yet. Only the local copy is used; servers installed with `--without-5etools` cannot use this feature.
+Tick **Also import the adventure's monsters into the Bestiary** to add every creature the included chapters name, with tokens, as if you had imported each one with **Import monsters**. Tokens count towards your screenshot storage; Curse of Strahd's 181 monsters take about 5 MiB.
+
+The result is an ordinary campaign that no longer depends on 5etools, so you can rename, split or rewrite anything. Maps and images are not imported. Only the local copy is used; servers installed with `--without-5etools` cannot use this feature.
 
 ### Importing monsters
 
@@ -90,7 +92,7 @@ Open the container console as **root** and run:
 set -euo pipefail
 apt-get update
 apt-get install -y ca-certificates curl
-curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.6.1/deploy/debian-13/install-dm-command-table \
+curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.7.0/deploy/debian-13/install-dm-command-table \
   -o /root/install-dm-command-table
 bash /root/install-dm-command-table
 ```
