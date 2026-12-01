@@ -1,7 +1,10 @@
 export function richTextToPlainText(value: string): string {
   return value
     .replace(/<br\s*\/?\s*>/gi, "\n")
-    .replace(/<\/(?:div|li|ol|p|ul)>/gi, "\n")
+    .replace(
+      /<\/(?:blockquote|div|figcaption|figure|h2|h3|li|ol|p|ul)>/gi,
+      "\n",
+    )
     .replace(/<[^>]*>/g, "")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")

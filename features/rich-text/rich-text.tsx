@@ -14,9 +14,11 @@ import {
 } from "react";
 import {
   Bold as BoldIcon,
+  Heading,
   Italic,
   List,
   ListOrdered,
+  MessageSquareQuote,
   RemoveFormatting,
   Underline,
 } from "lucide-react";
@@ -59,6 +61,41 @@ export function RichTextEditor({
     if (editor.current) onChange(editor.current.innerHTML);
   }
 
+  // Turns the current block into a heading or read-aloud box, or back into a
+  // paragraph when it already is one.
+  function toggleBlock(tag: "h3" | "blockquote") {
+    const anchor = savedSelection.current?.startContainer;
+    const element =
+      anchor instanceof Element ? anchor : (anchor?.parentElement ?? null);
+    const current = element?.closest(tag);
+    if (!current || !editor.current?.contains(current)) {
+      run("formatBlock", tag);
+      return;
+    }
+    if (tag === "h3") {
+      run("formatBlock", "p");
+      return;
+    }
+    // formatBlock cannot remove a blockquote, so unwrap it by hand; loose
+    // text goes back into a paragraph.
+    const children = Array.from(current.childNodes);
+    if (
+      children.some(
+        (node) =>
+          node instanceof Element &&
+          /^(P|DIV|UL|OL|H2|H3|FIGURE)$/.test(node.tagName),
+      )
+    )
+      current.replaceWith(...children);
+    else {
+      const paragraph = document.createElement("p");
+      paragraph.append(...children);
+      current.replaceWith(paragraph);
+    }
+    savedSelection.current = null;
+    onChange(editor.current.innerHTML);
+  }
+
   function rememberSelection() {
     const selection = document.getSelection();
     if (selection?.rangeCount && editor.current?.contains(selection.anchorNode))
@@ -82,6 +119,15 @@ export function RichTextEditor({
           <Underline />
         </FormatButton>
         <span className="mx-1 h-5 w-px bg-white/10" />
+        <FormatButton label="Heading" onRun={() => toggleBlock("h3")}>
+          <Heading />
+        </FormatButton>
+        <FormatButton
+          label="Read-aloud box"
+          onRun={() => toggleBlock("blockquote")}
+        >
+          <MessageSquareQuote />
+        </FormatButton>
         <FormatButton
           label="Bulleted list"
           onRun={() => run("insertUnorderedList")}
@@ -123,7 +169,7 @@ export function RichTextEditor({
         aria-multiline="true"
         aria-label={placeholder ?? "Rich text"}
         data-placeholder={placeholder ?? ""}
-        className={`${className} overflow-y-auto px-3 py-2 text-sm leading-7 text-stone-200 outline-none empty:before:pointer-events-none empty:before:text-stone-600 empty:before:content-[attr(data-placeholder)] [&_ol]:ml-6 [&_ol]:list-decimal [&_ul]:ml-6 [&_ul]:list-disc`}
+        className={`rich-text ${className} overflow-y-auto px-3 py-2 text-sm leading-7 text-stone-200 outline-none empty:before:pointer-events-none empty:before:text-stone-600 empty:before:content-[attr(data-placeholder)] [&_ol]:ml-6 [&_ol]:list-decimal [&_ul]:ml-6 [&_ul]:list-disc`}
         onInput={(event) => onChange(event.currentTarget.innerHTML)}
         onKeyUp={rememberSelection}
         onMouseUp={rememberSelection}

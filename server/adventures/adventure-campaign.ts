@@ -197,11 +197,11 @@ function mapOverview(
             chapter.role === "session"
               ? `session &ldquo;${escapeHtml(chapter.name)}&rdquo;`
               : "these notes";
-          return `<p><strong>${title}</strong> <em>(${where})</em></p><p><img src="${maps.get(map.path)}" alt="${title.replace(/"/g, "&quot;")}"></p>`;
+          return `<figure><img src="${maps.get(map.path)}" alt="${title.replace(/"/g, "&quot;")}"><figcaption>${title} (${where})</figcaption></figure>`;
         }),
     );
   return rows.length
-    ? `<p><br></p><p><font color="#f0c674"><strong>Maps</strong></font></p><p>Every map of the included chapters, with the session it belongs to. Player versions are in the session notes, next to the DM map.</p>${rows.join("")}`
+    ? `<h2>Maps</h2><p>Every map of the included chapters, with the session it belongs to. Player versions are in the session notes, next to the DM map.</p>${rows.join("")}`
     : "";
 }
 
@@ -239,9 +239,9 @@ function buildCampaign(
 
   for (const chapter of sessionChapters) {
     const contents = chapter.sections.length
-      ? `<p><strong>In this chapter</strong></p><ul>${chapter.sections
+      ? `<h3>In this chapter</h3><ul>${chapter.sections
           .map((section) => `<li>${escapeHtml(section)}</li>`)
-          .join("")}</ul><p><br></p>`
+          .join("")}</ul>`
       : "";
     const parts = chunk(
       asList(isEntry(chapter.entry) ? chapter.entry.entries : []).flatMap(
@@ -276,7 +276,7 @@ function buildCampaign(
     summary.published && `Published ${escapeHtml(summary.published)}`,
   ].filter(Boolean);
   let notes =
-    `<p><strong>Running this adventure</strong></p>` +
+    `<h2>Running this adventure</h2>` +
     `<p><strong>${escapeHtml(summary.name)}</strong>${facts.length ? `<br>${facts.join(" · ")}` : ""}</p>` +
     `<p>Each chapter below is a planned session. Open a session to read the chapter in its notes, then add players, dates, encounters and your own story beats as you go.</p>` +
     `<ol>${sessions.map((session) => `<li>${escapeHtml(session.title)}</li>`).join("")}</ol>` +

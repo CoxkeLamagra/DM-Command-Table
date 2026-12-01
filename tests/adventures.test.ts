@@ -112,11 +112,13 @@ test("adventure entries render within the rich-text policy", () => {
     },
   ]);
   assert.match(html, /<li><strong>Nested\.<\/strong> <p>Inner text<\/p><\/li>/);
-  assert.match(html, /Read aloud/);
-  assert.match(html, /<em>Read me\.<\/em>/);
+  assert.match(html, /<blockquote><p>Read me\.<\/p><\/blockquote>/);
   assert.match(html, /\(Map: Big Map, not included\)/);
   assert.match(html, /Stat block: Goblin/);
-  assert.equal(sanitizeRichText(html).includes("Read me."), true);
+  assert.match(
+    sanitizeRichText(html),
+    /<blockquote><p>Read me\.<\/p><\/blockquote>/,
+  );
 });
 
 test("default chapter roles keep introductions as notes and skip back matter", () => {
@@ -162,17 +164,18 @@ test("one session per chapter, with the whole chapter in its notes", async () =>
     ],
   );
   const cave = campaign.sessions[0]!.notes;
-  // Contents list first, then the text with coloured section headings.
+  // Contents list first, then the text with section headings.
   assert.match(
     cave,
-    /^<p><strong>In this chapter<\/strong><\/p><ul><li>Area 1: Entrance<\/li><li>Area 2: Chasm<\/li><\/ul>/,
+    /^<h3>In this chapter<\/h3><ul><li>Area 1: Entrance<\/li><li>Area 2: Chasm<\/li><\/ul>/,
   );
   assert.match(cave, /<strong>level 1<\/strong>/);
+  assert.match(cave, /<h2>Area 1: Entrance<\/h2>/);
   assert.match(
     cave,
-    /<font color="#f0c674"><strong>Area 1: Entrance<\/strong><\/font>/,
+    /<blockquote><p>Cold air flows from the cave\.<\/p><\/blockquote>/,
   );
-  assert.match(cave, /Read aloud/);
+  assert.doesNotMatch(cave, /<font/);
   assert.match(cave, /Four goblins attack\. A DC 12 Perception check/);
   assert.match(cave, /\(Map: Cave Map, not included\)/);
   assert.match(cave, /<li><strong>Loot\.<\/strong> potion of healing<\/li>/);
@@ -180,7 +183,7 @@ test("one session per chapter, with the whole chapter in its notes", async () =>
   assert.match(cave, /<strong>Chasm<\/strong>/);
   assert.match(cave, /Text inside a new entry type\./);
   assert.ok(
-    cave.indexOf("Area 1: Entrance</strong></font>") <
+    cave.indexOf("<h2>Area 1: Entrance</h2>") <
       cave.indexOf("Area 2: <strong>Chasm"),
   );
   assert.match(campaign.sessions[1]!.notes, /A quiet village/);
@@ -314,9 +317,9 @@ test("maps are collected per chapter and shown in session and campaign notes", a
   const cave = sanitizeRichText(campaign.sessions[0]!.notes);
   assert.match(
     cave,
-    /<strong>Cave Map<\/strong><\/font><\/p><p><img src="\/api\/screenshots\/00000000-0000-4000-8000-00000000000a" alt="Cave Map" \/?>/,
+    /<figure><img src="\/api\/screenshots\/00000000-0000-4000-8000-00000000000a" alt="Cave Map" \/?><figcaption>Cave Map<\/figcaption><\/figure>/,
   );
-  assert.match(cave, /<strong>Cave Map \(player version\)<\/strong>/);
+  assert.match(cave, /<figcaption>Cave Map \(player version\)<\/figcaption>/);
   assert.match(cave, /00000000000b/);
   assert.doesNotMatch(cave, /not included/);
   // A map that was not stored, and artwork, keep their note.
@@ -325,10 +328,10 @@ test("maps are collected per chapter and shown in session and campaign notes", a
   assert.match(village, /\(Image: Village Elder, not included\)/);
   // The campaign notes end with every DM map and its session.
   const notes = sanitizeRichText(campaign.campaign.notes);
-  assert.match(notes, /<strong>Maps<\/strong>/);
+  assert.match(notes, /<h2>Maps<\/h2>/);
   assert.match(
     notes,
-    /<strong>Cave Map<\/strong> <em>\(session “The Cave”\)<\/em><\/p><p><img src="\/api\/screenshots\/00000000-0000-4000-8000-00000000000a"/,
+    /<figure><img src="\/api\/screenshots\/00000000-0000-4000-8000-00000000000a" alt="Cave Map" \/?><figcaption>Cave Map \(session “The Cave”\)<\/figcaption><\/figure>/,
   );
   assert.doesNotMatch(notes, /00000000000b/);
   assert.match(notes, /Maps are in the session notes/);
@@ -339,7 +342,7 @@ test("maps are collected per chapter and shown in session and campaign notes", a
     plainCampaign.sessions[0]!.notes,
     /\(Map: Cave Map, not included\)/,
   );
-  assert.doesNotMatch(plainCampaign.campaign.notes, /<strong>Maps<\/strong>/);
+  assert.doesNotMatch(plainCampaign.campaign.notes, /<h2>Maps<\/h2>/);
 });
 
 test("the API lists adventures and creates a campaign the caller owns", async () => {

@@ -1,18 +1,15 @@
 /**
  * Renders 5etools adventure entries as rich-text HTML that fits the notes
- * policy (p, div, span, b, strong, i, em, u, font, br, ul, ol, li).
- * Headings become bold paragraphs, tables become lists, read-aloud boxes get
- * a coloured label, and maps are shown when they were stored for the campaign
- * (see renderWithMaps); other images become a short note. Unknown entry types
+ * policy (features/rich-text/policy.ts). Sections become h2/h3 headings,
+ * tables become lists, read-aloud boxes become blockquotes, and maps are shown
+ * as figures when they were stored for the campaign (see renderWithMaps);
+ * other images become a short note. Unknown entry types
  * fall back to their nested entries, so new 5etools formats degrade to plain
  * text.
  */
 
 import { mapPath } from "./adventure-maps.ts";
 
-const READ_ALOUD_COLOR = "#8ec5ff";
-const SECTION_COLOR = "#f0c674";
-const MAP_COLOR = "#b5e3a1";
 const MAX_DEPTH = 40;
 
 export function escapeHtml(value: string): string {
@@ -149,16 +146,14 @@ const asList = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : value === undefined ? [] : [value];
 
 /**
- * Headings by nesting level, since rich text has no heading tags: a top-level
- * section is a coloured bold line after a blank line, the next level is bold
- * and underlined, and deeper levels are bold.
+ * Headings by nesting level: a top-level section is an h2, the next level an
+ * h3, and deeper levels are bold paragraphs.
  */
 function heading(name: unknown, level = 9): string {
   if (typeof name !== "string" || !name.trim()) return "";
   const text = renderInline(name);
-  if (level <= 0)
-    return `<p><br></p><p><font color="${SECTION_COLOR}"><strong>${text}</strong></font></p>`;
-  if (level === 1) return `<p><br></p><p><strong><u>${text}</u></strong></p>`;
+  if (level <= 0) return `<h2>${text}</h2>`;
+  if (level === 1) return `<h3>${text}</h3>`;
   return `<p><strong>${text}</strong></p>`;
 }
 
@@ -241,7 +236,7 @@ function imageNote(entry: Entry): string {
         : title || "Map",
     );
     const alt = label.replace(/<[^>]*>/g, "").replace(/"/g, "&quot;");
-    return `<p><font color="${MAP_COLOR}"><strong>${label}</strong></font></p><p><img src="${url}" alt="${alt}"></p>`;
+    return `<figure><img src="${url}" alt="${alt}"><figcaption>${label}</figcaption></figure>`;
   }
   const kind =
     entry.imageType === "map" || entry.imageType === "mapPlayer"
@@ -261,17 +256,17 @@ function renderEntry(entry: unknown, depth: number, level: number): string {
     renderEntries(asList(entry.entries ?? entry.entry), depth + 1, next);
   switch (entry.type) {
     case "insetReadaloud":
-      return `<div><p><font color="${READ_ALOUD_COLOR}"><strong>Read aloud${
+      return `<blockquote>${
         typeof entry.name === "string" && entry.name
-          ? `: ${renderInline(entry.name)}`
+          ? `<p><strong>${renderInline(entry.name)}</strong></p>`
           : ""
-      }</strong></font></p>${asList(entry.entries)
+      }${asList(entry.entries)
         .map((item) =>
           typeof item === "string"
-            ? `<p><em>${renderInline(item)}</em></p>`
+            ? `<p>${renderInline(item)}</p>`
             : renderEntry(item, depth + 1, level),
         )
-        .join("")}</div>`;
+        .join("")}</blockquote>`;
     case "inset":
     case "variant":
     case "variantInner":

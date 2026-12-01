@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { consumeRateLimit } from "../server/security/rate-limit.ts";
 import { sanitizeRichText } from "../server/security/sanitize-rich-text.ts";
+import { richTextToPlainText } from "../domain/rich-text-plain.ts";
 import { rejectCrossOrigin } from "../server/http/origin.ts";
 import { DatabaseSync } from "node:sqlite";
 import { runMigrations } from "../db/migrations.ts";
@@ -31,6 +32,24 @@ test("server-side rich text sanitization keeps formatting and removes executable
   assert.match(safe, /<strong>Hello<\/strong>/);
   assert.match(safe, /color:\s*#ff0000/);
   assert.doesNotMatch(safe, /script|onclick|position/i);
+});
+
+test("rich text keeps headings, read-aloud boxes and figures without attributes", () => {
+  const html =
+    '<h2 onclick="x()">Area 1</h2><h3 style="position:fixed">Hook</h3>' +
+    '<blockquote class="x"><p>Cold air.</p></blockquote>' +
+    '<figure><img src="/api/screenshots/00000000-0000-4000-8000-00000000000a" alt="Map"><figcaption>Map</figcaption></figure>' +
+    "<h1>Dropped tag</h1>";
+  assert.equal(
+    sanitizeRichText(html),
+    "<h2>Area 1</h2><h3>Hook</h3><blockquote><p>Cold air.</p></blockquote>" +
+      '<figure><img src="/api/screenshots/00000000-0000-4000-8000-00000000000a" alt="Map" /><figcaption>Map</figcaption></figure>' +
+      "Dropped tag",
+  );
+  assert.equal(
+    richTextToPlainText(html),
+    "Area 1\nHook\nCold air.\nMap\nDropped tag",
+  );
 });
 
 test("origin checks retain host validation behind a TLS-terminating proxy", () => {

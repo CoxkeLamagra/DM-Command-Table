@@ -129,3 +129,52 @@ body {
 .workspace-notifications [data-button] {
   pointer-events: auto;
 }
+
+/* Rich-text notes: headings, read-aloud boxes and figures, shared by the
+   editor and the read-only view. */
+.rich-text h2 {
+  margin-top: 1.25rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  color: var(--primary);
+}
+.rich-text h3 {
+  margin-top: 1rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+  color: var(--foreground);
+}
+.rich-text > :is(h2, h3):first-child {
+  margin-top: 0;
+}
+.rich-text blockquote {
+  margin: 0.75rem 0;
+  border-left: 3px solid color-mix(in srgb, var(--primary) 50%, transparent);
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: rgb(255 255 255 / 0.04);
+  padding: 0.5rem 0.875rem;
+  font-style: italic;
+  color: var(--foreground);
+}
+.rich-text blockquote::before {
+  content: "Read aloud";
+  display: block;
+  font-size: 0.6875rem;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1.25rem;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.rich-text figure {
+  margin: 0.75rem 0;
+}
+.rich-text figcaption {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--muted-foreground);
+}
