@@ -2,11 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
-## Unreleased
+## 12.9.2 — 2026-12-01
 
 - **Security**: after a 5etools update, the update service no longer follows a symbolic link when it makes the `data`, `bestiary` or `adventure` folder readable for the application. Before, a link in a checkout (committed upstream or made by a non-root owner of the checkout) could make a root-owned folder such as `/etc` readable for everyone. `chmod` now runs as the checkout's owner. The fix is in the update service: run `bash /opt/dm-command-table/current/deploy/debian-13/install-gui-updater` once as root after updating.
 - **Security**: adventure maps are decoded inside the server-wide image decode limit (two at a time), so parallel map imports can no longer exhaust the server's memory. Map and token imports wait for a free slot instead of failing with "Image processing is busy" while someone uploads an image.
-- Maps are shrunk and encoded once instead of twice (faster, and slightly sharper), and opening an adventure checks whether its maps exist without reading them. The update service also makes the adventure files in `data/` readable, not only the bestiary.
+- Maps are shrunk and encoded once instead of twice (faster, and slightly sharper), and opening an adventure checks whether its maps exist without reading them. The update service also makes the adventure files in `data/` readable, not only the bestiary. API routes and schema version 4 are unchanged.
 
 ## 12.9.1 — 2026-12-01
 
