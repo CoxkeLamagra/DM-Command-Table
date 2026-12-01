@@ -2,6 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.8.3 — 2026-12-01
+
+- The app now has one dark theme with one gold accent, whatever your device's light or dark setting. Before, primary buttons such as **Prepare next session**, **Save session & encounters** and **Save settings** were pale gold on devices in light mode and light grey on devices in dark mode, next to brighter gold buttons such as **Save** and **+ Session**. Outline buttons, inputs and dropdowns also changed style with the device setting. Every primary button, the active sidebar item and the active Administration tab now use the same gold.
+- On **Players / NPCs**, the **NPC** button is now an outline button, so **Player** is the one primary action, as on Bestiary and Sessions. API routes, schema version 4 and the update helpers are unchanged; no `install-gui-updater` run is needed.
+
 ## 12.8.2 — 2026-12-01
 
 - Fixes **Download adventure maps** and **Update bestiary and tokens** refusing with "has local changes to tracked files". The 5etools checkouts are mirrors of GitHub, so the update helper now restores tracked files that differ from the installed commit before it continues, and logs the first few it restored. The usual cause is an earlier 5etools job that was interrupted while Git was writing files (a timeout, restart or full disk), which leaves some token files empty or partly written. Permission-only changes, such as a `chmod -R a+rX`, are ignored.
