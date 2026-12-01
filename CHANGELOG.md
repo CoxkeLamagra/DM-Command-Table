@@ -2,6 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.8.2 — 2026-12-01
+
+- Fixes **Download adventure maps** and **Update bestiary and tokens** refusing with "has local changes to tracked files". The 5etools checkouts are mirrors of GitHub, so the update helper now restores tracked files that differ from the installed commit before it continues, and logs the first few it restored. The usual cause is an earlier 5etools job that was interrupted while Git was writing files (a timeout, restart or full disk), which leaves some token files empty or partly written. Permission-only changes, such as a `chmod -R a+rX`, are ignored.
+- The fix is in the root update helper: after updating to 12.8.2, run `bash /opt/dm-command-table/current/deploy/debian-13/install-gui-updater` once as root (also needed to enable the map download). Application code, API routes and schema version 4 are unchanged.
+
 ## 12.8.1 — 2026-12-01
 
 - Fixes updating to 12.8.0 on servers with a small `/tmp`: the update's test run failed in the installer simulation with "Not enough free disk space … at least 8192 MiB needed", because that test checked the real free space of `/tmp`. The simulation now uses a simulated disk, and a new test covers the low-space refusal. A failed 12.8.0 update left the previous version running; update again from Administration.

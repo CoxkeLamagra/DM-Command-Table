@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { execFileSync, spawn } from "node:child_process";
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -200,6 +201,10 @@ test("adds the adventure maps to a sparse image checkout on request", async () =
 
     let result = await collect({ mode: "check", root, minimumFreeMb: 0 });
     assert.equal(result.repositories.tokens.maps, false);
+    // Permission changes (a `chmod -R` for the dmct account) are not edits.
+    chmodSync(path.join(imageClone, "bestiary/tokens/MM/Goblin.webp"), 0o755);
+    // An earlier interrupted job left a token empty: the download restores it.
+    writeFileSync(path.join(imageClone, "bestiary/tokens/MM/Goblin.webp"), "");
 
     // Not enough disk space: nothing changes.
     result = await collect({
@@ -227,6 +232,13 @@ test("adds the adventure maps to a sparse image checkout on request", async () =
     assert.equal(
       readFileSync(path.join(imageClone, "adventure/DDE/map.webp"), "utf8"),
       "m",
+    );
+    assert.equal(
+      readFileSync(
+        path.join(imageClone, "bestiary/tokens/MM/Goblin.webp"),
+        "utf8",
+      ),
+      "a",
     );
     // Only the maps were added, and updates keep them.
     assert.throws(() =>
@@ -273,13 +285,18 @@ test("reports plain token files, local changes and low disk space without changi
     assert.equal(result.repositories.bestiary.status, "error");
     assert.match(result.repositories.bestiary.message, /free disk space/);
 
-    writeFileSync(path.join(root, "data/bestiary/index.json"), "local edit");
+    // A damaged mirror file (an interrupted write) is restored, then updated.
+    writeFileSync(path.join(root, "data/bestiary/index.json"), "");
     result = await collect({ mode: "update", root, minimumFreeMb: 0 });
-    assert.equal(result.code, 1);
-    assert.match(result.repositories.bestiary.message, /local changes/);
+    assert.equal(result.code, 0, result.lines.join("\n"));
+    assert.match(
+      result.lines.join("\n"),
+      /Restoring 1 changed or damaged file .*\(data\/bestiary\/index\.json\)/,
+    );
+    assert.equal(result.repositories.bestiary.status, "updated");
     assert.equal(
       readFileSync(path.join(root, "data/bestiary/index.json"), "utf8"),
-      "local edit",
+      '{"b":2}',
     );
 
     const missing = await collect({
