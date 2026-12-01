@@ -54,7 +54,17 @@ function defaultGit(cwd, args, owner) {
   return new Promise((resolve, reject) => {
     execFile(
       "/usr/bin/git",
-      ["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", ...args],
+      [
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-c",
+        "core.fsmonitor=false",
+        // The checkouts are read-only mirrors: permission changes (such as a
+        // `chmod -R` to make them readable for dmct) are not local edits.
+        "-c",
+        "core.fileMode=false",
+        ...args,
+      ],
       {
         cwd,
         timeout: GIT_TIMEOUT_MS,
@@ -169,6 +179,31 @@ export async function locate(root, git = defaultGit) {
   return results;
 }
 
+/**
+ * Restores tracked files that differ from the checked-out commit. The
+ * checkouts are mirrors of GitHub, and the usual cause is an earlier Git run
+ * that was interrupted (timeout, restart or full disk) while writing files,
+ * which leaves some empty or partly written. Logs the first changed paths.
+ */
+async function restoreChangedFiles(repo, run, log) {
+  const changes = await run(["status", "--porcelain", "--untracked-files=no"]);
+  if (!changes) return;
+  const lines = changes.split("\n");
+  const sample = lines
+    .slice(0, 3)
+    // Output is trimmed, so the first status column may be gone.
+    .map((line) => line.replace(/^\s*\S{1,2}\s+/, ""))
+    .join(", ");
+  log(
+    `Restoring ${lines.length} changed or damaged file${lines.length === 1 ? "" : "s"} in ${repo.toplevel} from GitHub (${sample}${lines.length > 3 ? ", …" : ""})…`,
+  );
+  await run(["reset", "--hard", "--quiet", "HEAD"]);
+  if (await run(["status", "--porcelain", "--untracked-files=no"]))
+    throw new Error(
+      `${repo.toplevel} still differs from GitHub after restoring it. Check the disk and its permissions, then retry.`,
+    );
+}
+
 async function upstream(repo, git) {
   const owner = ownerOf(repo.toplevel);
   const run = (args) => git(repo.toplevel, args, owner);
@@ -228,8 +263,8 @@ export async function check(repo, git = defaultGit) {
 }
 
 /**
- * Fetches the upstream branch and moves the checkout to it. Refuses when
- * tracked files have local changes. A shallow clone is reset to the fetched
+ * Fetches the upstream branch and moves the checkout to it, first restoring
+ * tracked files that differ from the current commit. A shallow clone is reset to the fetched
  * commit and its old objects are pruned, so repeated updates do not keep
  * every earlier version on disk.
  */
@@ -241,10 +276,7 @@ export async function update(repo, { git = defaultGit, minimumFreeMb, log }) {
     throw new Error(
       `Not enough free disk space: ${available} MiB free on the disk holding ${repo.toplevel}, at least ${minimumFreeMb} MiB needed. Nothing was changed.`,
     );
-  if (await run(["status", "--porcelain", "--untracked-files=no"]))
-    throw new Error(
-      `${repo.toplevel} has local changes to tracked files. Commit, stash or discard them on the server, then retry. Nothing was changed.`,
-    );
+  await restoreChangedFiles(repo, run, log);
   log(`Fetching ${remote} ${ref} into ${repo.toplevel}…`);
   await run([
     "fetch",
@@ -290,7 +322,7 @@ export async function update(repo, { git = defaultGit, minimumFreeMb, log }) {
 
 /**
  * Adds the adventure maps to a sparse image checkout. A full checkout already
- * has them. Refuses without enough free disk space or with local changes.
+ * has them. Refuses without enough free disk space; restores damaged files.
  */
 export async function addMaps(
   repo,
@@ -316,10 +348,7 @@ export async function addMaps(
     throw new Error(
       `Not enough free disk space for the adventure maps: ${available} MiB free on the disk holding ${repo.toplevel}, at least ${minimumFreeMb} MiB needed. Nothing was changed.`,
     );
-  if (await run(["status", "--porcelain", "--untracked-files=no"]))
-    throw new Error(
-      `${repo.toplevel} has local changes to tracked files. Commit, stash or discard them on the server, then retry. Nothing was changed.`,
-    );
+  await restoreChangedFiles(repo, run, log);
   log(
     `Downloading the adventure maps into ${repo.toplevel} (about 2.5 GB; this can take a while)…`,
   );
