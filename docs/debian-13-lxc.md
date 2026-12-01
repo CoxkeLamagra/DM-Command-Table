@@ -490,7 +490,7 @@ The work runs in the root update broker, so the application account still cannot
 - restores tracked files that differ from the installed commit (for example files left empty by an interrupted job) with `git reset --hard` before it continues, and logs the first few; permission-only changes, such as a `chmod -R a+rX`, are ignored. It refuses a checkout whose branch has local commits;
 - needs 1 GiB free on the disk holding each checkout before it fetches (set `Environment=DMCT_5ETOOLS_MIN_FREE_MB=<MiB>` with `systemctl edit dm-command-table-updater.service` to change this);
 - keeps shallow clones shallow: it fetches only the newest commit and removes the previous version's objects afterwards, so repeated updates do not fill the disk. A sparse checkout stays sparse;
-- makes the updated `data/bestiary` and `bestiary` token folders readable for `dmct` if Git left anything unreadable.
+- makes the updated `data` folder (bestiary and adventures), the `bestiary` token folder and the `adventure` map folder readable for `dmct` if Git left anything unreadable. It runs `chmod` as the checkout's owner and skips a folder that is a symbolic link or leaves the checkout, so a link in a checkout can never open up other folders on the host.
 
 **Download adventure maps** appears when a check found an image checkout without the `adventure` folder. It adds that folder to the sparse checkout (`git sparse-checkout add adventure`), which downloads about 2.5 GB and uses about 5 GiB of disk; it needs 7 GiB free and refuses otherwise. Later updates keep the maps current. Hosts whose update service predates v12.8 must run `bash /opt/dm-command-table/current/deploy/debian-13/install-gui-updater` once as root first; the panel says so.
 

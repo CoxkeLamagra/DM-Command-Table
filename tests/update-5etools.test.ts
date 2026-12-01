@@ -14,7 +14,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   configuredRoot,
+  containedFolder,
   DEFAULT_ROOT,
+  ensureReadable,
   run,
 } from "../deploy/debian-13/update-5etools.mjs";
 import { createUpdateBroker } from "../deploy/debian-13/update-broker.mjs";
@@ -372,6 +374,48 @@ test("broker runs fixed 5etools jobs, validates their results and rejects other 
       job = broker.handle({ action: "status" }).catalogue.job;
     }
     assert.equal(job?.status, "succeeded");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("the root chmod never follows a symbolic link out of the checkout", async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "dmct-readable-"));
+  try {
+    const top = path.join(directory, "img");
+    const outside = path.join(directory, "secret");
+    mkdirSync(path.join(top, "bestiary"), { recursive: true });
+    mkdirSync(path.join(top, "real", "nested"), { recursive: true });
+    mkdirSync(outside);
+    chmodSync(outside, 0o700);
+    symlinkSync(outside, path.join(top, "adventure"));
+    symlinkSync(path.join(top, "real"), path.join(top, "linked"));
+
+    assert.equal(
+      containedFolder(path.join(top, "bestiary"), top),
+      path.join(top, "bestiary"),
+    );
+    assert.equal(containedFolder(path.join(top, "adventure"), top), null);
+    // A link inside the checkout is refused too: only plain folders.
+    assert.equal(
+      containedFolder(path.join(top, "linked", "nested"), top),
+      null,
+    );
+    assert.equal(containedFolder(top, top), null);
+    assert.equal(containedFolder(path.join(top, "missing"), top), null);
+
+    const lines: string[] = [];
+    await ensureReadable(
+      path.join(top, "adventure"),
+      top,
+      { uid: process.getuid!(), gid: process.getgid!() },
+      (line: string) => lines.push(line),
+    );
+    assert.match(lines.join("\n"), /Skipping permissions/);
+    assert.equal(
+      (await import("node:fs")).statSync(outside).mode & 0o777,
+      0o700,
+    );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

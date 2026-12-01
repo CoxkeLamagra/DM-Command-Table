@@ -275,12 +275,14 @@ export async function findLocalMonster(
   });
 }
 
-/** A token or other image below the local copy's `img/` folder, or null when it is not there. */
-export async function readLocalCatalogueImage(
+/**
+ * The real path of an image below the local copy's `img/` folder, or null when
+ * it is not there. Throws for paths that try to leave `img/` or are not images.
+ */
+async function catalogueImageFile(
   relativePath: string,
-  root = fiveEToolsRoot(),
-  maximumBytes = TOKEN_LIMIT,
-): Promise<{ bytes: Buffer; type: string } | null> {
+  root: string,
+): Promise<{ file: string; type: string } | null> {
   if (
     !relativePath ||
     relativePath.length > 1000 ||
@@ -299,8 +301,39 @@ export async function readLocalCatalogueImage(
     const file = await realpath(
       path.join(/* turbopackIgnore: true */ images, relativePath),
     );
-    if (!file.startsWith(images + path.sep)) return null;
-    return { bytes: await readBounded(file, maximumBytes), type };
+    return file.startsWith(images + path.sep) ? { file, type } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether an image below the local copy's `img/` folder exists, without reading it. */
+export async function hasLocalCatalogueImage(
+  relativePath: string,
+  root = fiveEToolsRoot(),
+): Promise<boolean> {
+  const found = await catalogueImageFile(relativePath, root);
+  if (!found) return false;
+  try {
+    return (await stat(found.file)).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** A token or other image below the local copy's `img/` folder, or null when it is not there. */
+export async function readLocalCatalogueImage(
+  relativePath: string,
+  root = fiveEToolsRoot(),
+  maximumBytes = TOKEN_LIMIT,
+): Promise<{ bytes: Buffer; type: string } | null> {
+  const found = await catalogueImageFile(relativePath, root);
+  if (!found) return null;
+  try {
+    return {
+      bytes: await readBounded(found.file, maximumBytes),
+      type: found.type,
+    };
   } catch {
     return null;
   }

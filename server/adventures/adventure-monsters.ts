@@ -8,7 +8,7 @@ import {
   findLocalMonster,
   readLocalCatalogueImage,
 } from "../bestiary/fiveetools-source.ts";
-import { saveScreenshot } from "../media/screenshots.ts";
+import { saveImportedImage } from "../media/screenshots.ts";
 
 /**
  * Adds the creatures an adventure refers to ({@creature Name|SOURCE}) to a
@@ -75,13 +75,11 @@ async function storeToken(
     );
     const image = await readLocalCatalogueImage(relative, root);
     if (!image) return null;
-    const screenshot = await saveScreenshot(
+    const screenshot = await saveImportedImage(
       database,
-      new File([new Uint8Array(image.bytes)], `${monster.name}.webp`, {
-        type: image.type,
-      }),
+      image.bytes,
+      `${monster.name}.webp`,
       userId,
-      true,
     );
     return attachMonsterToken("", screenshot.url);
   } catch {

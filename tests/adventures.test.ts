@@ -555,6 +555,23 @@ test("the API lists adventures and creates a campaign the caller owns", async ()
       storedMaps.images["adventure/TST/cave.webp"],
     );
     assert.equal(readdirSync(uploads).length - before, 2);
+    // Parallel batches share the image decode slots and wait for them
+    // instead of failing with "Image processing is busy".
+    const parallel = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        call("POST", "adventures/TST/maps", {
+          paths: ["adventure/TST/cave.webp", "adventure/TST/cave-player.webp"],
+        }).then(
+          (reply) =>
+            reply.json() as Promise<{ stored: number; failed: number }>,
+        ),
+      ),
+    );
+    assert.deepEqual(
+      parallel.map(({ stored, failed }) => ({ stored, failed })),
+      Array.from({ length: 4 }, () => ({ stored: 2, failed: 0 })),
+    );
+    assert.equal(readdirSync(uploads).length - before, 2);
   } finally {
     database.close();
     if (previous === undefined)
