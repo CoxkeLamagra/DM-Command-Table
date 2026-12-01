@@ -2,7 +2,7 @@
 
 The supported DM Command Table release history starts at v11.
 
-## Unreleased
+## 12.8.0 — 2026-12-01
 
 - **From adventure** can include the adventure's maps. With **Include the adventure's maps in the notes** (on by default when the server has them), each map and its player version appear in the session notes where the chapter shows them, and the campaign notes end with a **Maps** list of every DM map and its session. Maps are copied into your images, shrunk to at most 2560 pixels, and stored once per account, so campaign exports keep them and importing the adventure again reuses them. Curse of Strahd's 81 maps take about 76 MiB of your image storage (default quota 100 MB); Lost Mine of Phandelver about 17 MiB. Other artwork is still left out. The dialog copies the maps in small batches with progress, so no request runs long.
 - The local 5etools image checkout can hold the adventure maps (the `adventure` folder of 5etools-img: about 2.5 GB to download, about 5 GiB on disk). New installs get them by default; `install-dm-command-table --without-adventure-maps` skips them. Existing servers add them with **Administration → Update application → Download adventure maps**, which needs one `bash /opt/dm-command-table/current/deploy/debian-13/install-gui-updater` run as root after updating, and at least 7 GiB free. Later 5etools updates keep the maps current like the tokens.
