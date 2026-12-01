@@ -274,7 +274,7 @@ export function Shell() {
     <div className="min-h-screen bg-[#0b0d12] text-[#f5f0e5]">
       <Toaster
         theme="dark"
-        position="bottom-right"
+        position="top-center"
         className="workspace-notifications"
         closeButton
       />
