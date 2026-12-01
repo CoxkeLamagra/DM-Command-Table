@@ -215,11 +215,7 @@ export function StoryScreen({
               <ChevronsUpDown /> {allOpen ? "Collapse all" : "Expand all"}
             </Button>
             {editable && (
-              <Button
-                onClick={add}
-                disabled={busy}
-                className="bg-amber-300 text-black hover:bg-amber-200"
-              >
+              <Button onClick={add} disabled={busy}>
                 <Plus /> Story beat
               </Button>
             )}

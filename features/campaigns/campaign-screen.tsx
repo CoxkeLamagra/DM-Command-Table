@@ -237,11 +237,7 @@ export function CampaignScreen({
             }}
           />
           {editable && (
-            <Button
-              className="bg-amber-300 text-black hover:bg-amber-200"
-              onClick={save}
-              disabled={saving}
-            >
+            <Button onClick={save} disabled={saving}>
               <Save /> Save
             </Button>
           )}

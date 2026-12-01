@@ -424,7 +424,7 @@ export function AdminScreen({ current }: { current: User }) {
                   Local images available to rich-text notes.
                 </p>
               </div>
-              <label className="cursor-pointer rounded-md bg-amber-300 px-3 py-2 text-sm text-black">
+              <label className="cursor-pointer rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">
                 <Plus className="mr-1 inline size-4" /> Upload
                 <input
                   hidden
@@ -544,4 +544,4 @@ const selectClass =
   "h-9 w-full rounded-md border border-white/10 bg-[#0d1016] px-3 text-sm text-stone-100 outline-none focus:border-amber-300/50";
 
 const administrationTabClass =
-  "h-auto min-w-0 whitespace-normal py-2 text-stone-400 hover:bg-white/5 hover:text-stone-100 focus-visible:ring-amber-300/50 data-[state=active]:bg-amber-300! data-[state=active]:text-black!";
+  "h-auto min-w-0 whitespace-normal py-2 text-stone-400 hover:bg-white/5 hover:text-stone-100 focus-visible:ring-amber-300/50 data-[state=active]:bg-primary! data-[state=active]:text-primary-foreground!";
