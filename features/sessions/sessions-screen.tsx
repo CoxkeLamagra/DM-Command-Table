@@ -450,11 +450,16 @@ export function SessionsScreen({
                 <span className="hidden text-xs text-stone-400 sm:block">
                   {item.date}
                 </span>
-                <SaveStatus
-                  dirty={dirty.has(item.id) || encounterDirty.has(item.id)}
-                  saving={savingSession === item.id}
-                  label={`Session ${item.title}`}
-                />
+                {(open ||
+                  dirty.has(item.id) ||
+                  encounterDirty.has(item.id) ||
+                  savingSession === item.id) && (
+                  <SaveStatus
+                    dirty={dirty.has(item.id) || encounterDirty.has(item.id)}
+                    saving={savingSession === item.id}
+                    label={`Session ${item.title}`}
+                  />
+                )}
                 <StatusBadge status={item.status} />
               </button>
               {visited.has(item.id) && (
@@ -631,7 +636,7 @@ export function SessionsScreen({
                         <FilePlus /> Save template
                       </Button>
                       <Button
-                        variant="ghost"
+                        variant="ghost-destructive"
                         onClick={() => remove(item)}
                         disabled={busy}
                       >
@@ -647,7 +652,22 @@ export function SessionsScreen({
             </article>
           );
         })}
-        {!visible.length && <Empty>No sessions match this search.</Empty>}
+        {!visible.length &&
+          (sessions.length ? (
+            <Empty>No sessions match this search.</Empty>
+          ) : (
+            <Empty
+              action={
+                editable && (
+                  <Button onClick={add} disabled={busy}>
+                    <Plus /> Plan your first session
+                  </Button>
+                )
+              }
+            >
+              No sessions yet.
+            </Empty>
+          ))}
       </Section>
       <Dialog open={templatesOpen} onOpenChange={setTemplatesOpen}>
         <DialogContent className="border-white/10 bg-[#151820] text-stone-100">

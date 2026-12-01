@@ -92,7 +92,7 @@ export function UpdatePanel() {
         <div>
           <h2
             id="application-updates-heading"
-            className="font-serif text-xl text-amber-200"
+            className="font-serif text-xl text-stone-100"
           >
             Application updates
           </h2>

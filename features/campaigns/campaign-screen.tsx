@@ -28,6 +28,7 @@ import {
 } from "@/features/rich-text/rich-text";
 import { useDraftRecovery } from "../shared/draft-recovery";
 import { MemberManager } from "./member-manager";
+import { PageHeader } from "../shared/page-header";
 import type { Campaign, Session } from "@/domain/types";
 import { createSession, listSessions, uploadScreenshot } from "../shared/api";
 
@@ -132,19 +133,16 @@ export function CampaignScreen({
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-5">
       {recovery.banner}
-      <header className="sticky top-16 z-20 flex flex-col gap-4 bg-[#0b0d12]/95 py-3 backdrop-blur sm:flex-row sm:items-end sm:justify-between lg:top-0">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-300">
-            Campaign workspace
-          </p>
-          <h1 className="mt-1 font-serif text-3xl text-stone-100">
-            Campaign details
-          </h1>
-          <p className="mt-1 flex items-center gap-1.5 text-sm text-stone-400">
+      <PageHeader
+        className="sticky top-16 z-20 -mt-3 bg-[#0b0d12]/95 py-3 backdrop-blur lg:top-0"
+        title="Campaign details"
+        description={
+          <span className="flex items-center gap-1.5">
             <ShieldCheck className="size-4" /> {campaign.role} access · revision{" "}
             {campaign.revision}
-          </p>
-        </div>
+          </span>
+        }
+      >
         <div className="flex flex-wrap items-center gap-2">
           <SaveStatus dirty={dirty} saving={saving} label="Campaign" />
           {saveLabel.includes("Conflict") && (
@@ -243,7 +241,7 @@ export function CampaignScreen({
             </Button>
           )}
         </div>
-      </header>
+      </PageHeader>
       {campaign.role === "owner" && (
         <MemberManager
           campaign={campaign}
@@ -301,7 +299,7 @@ export function CampaignScreen({
                   {upcoming.date || "Date not set"}
                 </p>
                 <Button
-                  className="mt-3"
+                  className="mt-3 mr-2"
                   onClick={() => onOpenSession(upcoming.id)}
                 >
                   {upcoming.status === "active"
@@ -318,7 +316,7 @@ export function CampaignScreen({
             {editable && (
               <Button
                 variant="outline"
-                className="mt-3 ml-2"
+                className="mt-3"
                 disabled={creatingSession}
                 onClick={addSession}
               >

@@ -255,11 +255,13 @@ export function StoryScreen({
                     {beat.chapter}
                   </span>
                 )}
-                <SaveStatus
-                  dirty={dirtyIds.has(beat.id)}
-                  saving={savingId === beat.id}
-                  label={`Story ${beat.title}`}
-                />
+                {(open || dirtyIds.has(beat.id) || savingId === beat.id) && (
+                  <SaveStatus
+                    dirty={dirtyIds.has(beat.id)}
+                    saving={savingId === beat.id}
+                    label={`Story ${beat.title}`}
+                  />
+                )}
                 <StatusBadge status={beat.status} />
               </button>
               {open && (
@@ -360,7 +362,7 @@ export function StoryScreen({
                   {editable && (
                     <div className="sticky bottom-0 z-10 mt-4 flex items-center justify-end gap-2 border-t border-white/10 bg-[#13161d]/95 py-3 backdrop-blur">
                       <Button
-                        variant="ghost"
+                        variant="ghost-destructive"
                         onClick={() => remove(beat)}
                         disabled={busy}
                       >
@@ -381,7 +383,22 @@ export function StoryScreen({
             </article>
           );
         })}
-        {!visible.length && <Empty>No story beats match this search.</Empty>}
+        {!visible.length &&
+          (story.length ? (
+            <Empty>No story beats match this search.</Empty>
+          ) : (
+            <Empty
+              action={
+                editable && (
+                  <Button onClick={add} disabled={busy}>
+                    <Plus /> Add your first story beat
+                  </Button>
+                )
+              }
+            >
+              No story beats yet.
+            </Empty>
+          ))}
       </Section>
     </>
   );

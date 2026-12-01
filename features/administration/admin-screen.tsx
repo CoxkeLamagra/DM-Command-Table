@@ -1,5 +1,6 @@
 "use client";
 
+import { PageHeader } from "@/features/shared/page-header";
 import Image from "next/image";
 import { UpdatePanel } from "./update-panel";
 import { CatalogueUpdatePanel } from "./catalogue-update-panel";
@@ -114,23 +115,27 @@ export function AdminScreen({ current }: { current: User }) {
 
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-5">
-      <h1 className="font-serif text-3xl">Administration</h1>
+      <PageHeader
+        eyebrow="Server"
+        title="Administration"
+        description="Application and 5etools updates, server settings, accounts and the screenshot library."
+      />
       <Tabs defaultValue="updates" className="gap-5">
         <TabsList
           aria-label="Administration sections"
-          className="grid h-auto! w-full grid-cols-2 gap-1 border border-white/10 bg-[#0d1016] md:grid-cols-4"
+          className="flex h-auto! w-full justify-start gap-1 overflow-x-auto border border-white/10 bg-[#0d1016] scrollbar-none md:grid md:grid-cols-4"
         >
           <TabsTrigger className={administrationTabClass} value="updates">
-            Update Application
+            Update application
           </TabsTrigger>
           <TabsTrigger className={administrationTabClass} value="settings">
-            Server Settings
+            Server settings
           </TabsTrigger>
           <TabsTrigger className={administrationTabClass} value="accounts">
-            Account Administration
+            Account administration
           </TabsTrigger>
           <TabsTrigger className={administrationTabClass} value="screenshots">
-            Screenshot Library
+            Screenshot library
           </TabsTrigger>
         </TabsList>
         <TabsContent
@@ -149,7 +154,7 @@ export function AdminScreen({ current }: { current: User }) {
           <section className="rounded-xl border border-white/10 bg-[#13161d] p-5">
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h2 className="font-serif text-xl text-amber-200">
+                <h2 className="font-serif text-xl text-stone-100">
                   Server settings
                 </h2>
                 <p className="text-sm text-stone-500">
@@ -285,8 +290,8 @@ export function AdminScreen({ current }: { current: User }) {
           forceMount
           className="space-y-5 data-[state=inactive]:hidden"
         >
-          <h2 className="font-serif text-xl text-amber-200">
-            Account Administration
+          <h2 className="font-serif text-xl text-stone-100">
+            Account administration
           </h2>
           <section className="rounded-xl border border-white/10 bg-[#13161d] p-5">
             <div className="flex items-center justify-between">
@@ -419,7 +424,9 @@ export function AdminScreen({ current }: { current: User }) {
           <section className="rounded-xl border border-white/10 bg-[#13161d] p-5">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-medium">Screenshot Library</h2>
+                <h2 className="font-serif text-xl text-stone-100">
+                  Screenshot library
+                </h2>
                 <p className="text-sm text-stone-500">
                   Local images available to rich-text notes.
                 </p>
@@ -544,4 +551,4 @@ const selectClass =
   "h-9 w-full rounded-md border border-white/10 bg-[#0d1016] px-3 text-sm text-stone-100 outline-none focus:border-amber-300/50";
 
 const administrationTabClass =
-  "h-auto min-w-0 whitespace-normal py-2 text-stone-400 hover:bg-white/5 hover:text-stone-100 focus-visible:ring-amber-300/50 data-[state=active]:bg-primary! data-[state=active]:text-primary-foreground!";
+  "h-auto shrink-0 whitespace-nowrap py-2 text-stone-400 md:min-w-0 md:whitespace-normal hover:bg-white/5 hover:text-stone-100 focus-visible:ring-amber-300/50 data-[state=active]:bg-primary! data-[state=active]:text-primary-foreground!";

@@ -17,6 +17,7 @@ import {
   Search,
   Settings,
   Shield,
+  Skull,
   Swords,
   Users,
   X,
@@ -86,8 +87,8 @@ const navigation: {
   { id: "campaign", label: "Campaign", icon: BookOpen },
   { id: "story", label: "Story", icon: BookText },
   { id: "sessions", label: "Sessions", icon: Library },
-  { id: "players", label: "Players / NPC’s", icon: Users },
-  { id: "bestiary", label: "Bestiary", icon: Shield },
+  { id: "players", label: "Players / NPCs", icon: Users },
+  { id: "bestiary", label: "Bestiary", icon: Skull },
   { id: "combat", label: "Combat", icon: Swords },
   { id: "search", label: "Search", icon: Search },
   { id: "account", label: "Account", icon: Settings },
@@ -295,7 +296,7 @@ export function Shell() {
         className={`${sidebarCollapsed ? "lg:w-20" : "lg:w-72"} ${menuOpen ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-white/10 bg-[#10131a] transition-transform lg:translate-x-0`}
       >
         <div
-          className={`flex h-20 items-center gap-3 border-b border-white/10 px-5 ${sidebarCollapsed ? "lg:justify-center lg:px-3" : ""}`}
+          className={`flex h-20 items-center gap-3 border-b border-white/10 px-4 ${sidebarCollapsed ? "lg:justify-center lg:px-3" : ""}`}
         >
           <span
             className={`grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground ${labelClass}`}
@@ -303,7 +304,9 @@ export function Shell() {
             <Swords />
           </span>
           <div className={`min-w-0 flex-1 ${labelClass}`}>
-            <p className="font-serif text-lg">DM Command Table</p>
+            <p className="whitespace-nowrap font-serif text-lg leading-tight">
+              DM Command Table
+            </p>
             <p className="text-xs text-stone-400">Campaign workspace</p>
           </div>
           <Button

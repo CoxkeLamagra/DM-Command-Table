@@ -365,7 +365,7 @@ export function AdventureImportDialog({
             <label className="flex items-start gap-3 rounded-md border border-white/10 px-3 py-2 text-sm">
               <input
                 type="checkbox"
-                className="mt-1 size-4 accent-amber-300"
+                className="mt-1 size-4 shrink-0 accent-amber-300"
                 checked={mapsEnabled && includeMaps}
                 disabled={!mapsEnabled}
                 onChange={(event) => setIncludeMaps(event.target.checked)}
@@ -384,7 +384,7 @@ export function AdventureImportDialog({
             <label className="flex items-start gap-3 rounded-md border border-white/10 px-3 py-2 text-sm">
               <input
                 type="checkbox"
-                className="mt-1 size-4 accent-amber-300"
+                className="mt-1 size-4 shrink-0 accent-amber-300"
                 checked={importMonsters && creatureCount > 0}
                 disabled={creatureCount === 0}
                 onChange={(event) => setImportMonsters(event.target.checked)}
