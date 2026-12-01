@@ -2,10 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
-## Unreleased
+## 12.6.0 — 2026-12-01
 
 - **From adventure** in the sidebar creates a new campaign from a published adventure in the local 5etools copy (`data/adventures.json` and `data/adventure/`). Each chapter becomes a planned session, a campaign-notes section or nothing; a session chapter's sections become Planned story beats linked to that session. 5etools tags are turned into plain text, read-aloud boxes are marked and maps are noted but not included. The campaign is an independent copy created through the normal campaign import. The website is never contacted; without a local copy the feature explains how to add one.
-- New API routes: `GET /api/adventures`, `GET /api/adventures/:id` and `POST /api/adventures/:id/campaign`. The database schema (version 4) and the update helpers are unchanged.
+- New API routes: `GET /api/adventures`, `GET /api/adventures/:id` and `POST /api/adventures/:id/campaign`. The database schema (version 4), portable formats and the update helpers are unchanged; no `install-gui-updater` run is needed.
+- The development dependency `cross-spawn` (used by ESLint) is pinned to 7.1.2 for GHSA-ghv9-86vm-4v8m, which made the dependency audit fail.
 
 ## 12.5.3 — 2026-11-30
 
