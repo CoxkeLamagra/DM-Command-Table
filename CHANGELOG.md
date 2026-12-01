@@ -2,10 +2,10 @@
 
 The supported DM Command Table release history starts at v11.
 
-## Unreleased
+## 12.6.1 — 2026-12-01
 
 - **From adventure** now puts each chapter's full text in its session's notes instead of creating story beats. The notes start with a list of the chapter's sections, followed by the text with coloured section headings, underlined subsections and read-aloud boxes in their own colour. A chapter too long for one note continues in a "(part 2)" session. Run-in labels such as "Character Hook." are bold.
-- API routes, data formats, the database schema (version 4) and the update helpers are unchanged.
+- API routes, data formats, the database schema (version 4) and the update helpers are unchanged; no `install-gui-updater` run is needed. Campaigns already created with 12.6.0 are not changed.
 
 ## 12.6.0 — 2026-12-01
 
