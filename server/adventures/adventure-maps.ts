@@ -1,7 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
-import sharp from "sharp";
-import { readLocalCatalogueImage } from "../bestiary/fiveetools-source.ts";
-import { saveScreenshot } from "../media/screenshots.ts";
+import {
+  hasLocalCatalogueImage,
+  readLocalCatalogueImage,
+} from "../bestiary/fiveetools-source.ts";
+import { saveImportedImage } from "../media/screenshots.ts";
 
 /**
  * Copies the maps an adventure shows (image entries with imageType "map" or
@@ -82,23 +84,12 @@ export async function hasLocalMaps(
 ): Promise<boolean> {
   for (const path of paths.slice(0, 3)) {
     try {
-      if (await readLocalCatalogueImage(path, root, MAP_FILE_LIMIT))
-        return true;
+      if (await hasLocalCatalogueImage(path, root)) return true;
     } catch {
       // Invalid path: try the next one.
     }
   }
   return false;
-}
-
-async function shrink(bytes: Buffer): Promise<Buffer> {
-  return sharp(bytes, { limitInputPixels: 120_000_000 })
-    .resize(MAP_DIMENSION, MAP_DIMENSION, {
-      fit: "inside",
-      withoutEnlargement: true,
-    })
-    .webp({ quality: 90, effort: 2 })
-    .toBuffer();
 }
 
 export async function storeAdventureMaps(
@@ -130,13 +121,13 @@ export async function storeAdventureMaps(
         .split("/")
         .pop()!
         .replace(/\.[a-z]+$/i, "");
-      const screenshot = await saveScreenshot(
+      // Decoded, shrunk and encoded once, in turn with other image work.
+      const screenshot = await saveImportedImage(
         database,
-        new File([new Uint8Array(await shrink(image.bytes))], `${name}.webp`, {
-          type: "image/webp",
-        }),
+        image.bytes,
+        `${name}.webp`,
         userId,
-        true,
+        { maxDimension: MAP_DIMENSION, limitInputPixels: 120_000_000 },
       );
       result.images.set(path, screenshot.url);
       result.stored++;

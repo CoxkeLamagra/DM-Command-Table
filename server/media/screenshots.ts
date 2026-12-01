@@ -30,8 +30,35 @@ sharp.block({
   ],
 });
 
+// Decoding is the memory-heavy step (a 40 MP upload is 160 MB of pixels), so
+// at most MAX_IMAGE_DECODES images are decoded at once across the server.
+// Uploads fail fast when the slots are taken; server-side imports (adventure
+// maps, monster tokens) wait their turn instead of losing the image.
 let activeImageDecodes = 0;
 const MAX_IMAGE_DECODES = 2;
+const decodeQueue: (() => void)[] = [];
+
+async function withImageDecode<T>(
+  wait: boolean,
+  work: () => Promise<T>,
+): Promise<T> {
+  if (activeImageDecodes < MAX_IMAGE_DECODES) activeImageDecodes += 1;
+  else if (!wait)
+    throw new PublicApiError(
+      "Image processing is busy. Please try again shortly.",
+      503,
+    );
+  // A released slot is handed straight to the waiter, so the count stays.
+  else await new Promise<void>((resolve) => decodeQueue.push(resolve));
+  try {
+    return await work();
+  } finally {
+    const next = decodeQueue.shift();
+    if (next) next();
+    else activeImageDecodes -= 1;
+  }
+}
+
 const TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/gif"]);
 export function listScreenshots(
   database: DatabaseSync,
@@ -62,32 +89,82 @@ export async function saveScreenshot(
     throw new PublicApiError(
       `Select a PNG, JPEG, WebP, or GIF image no larger than ${settings.uploadLimitMb} MB.`,
     );
+  const input = Buffer.from(await file.arrayBuffer());
+  const bytes = await withImageDecode(false, async () => {
+    try {
+      return await encodeImage(input, { limitInputPixels: 40_000_000 });
+    } catch {
+      throw new PublicApiError(
+        "The uploaded file is not a valid supported image.",
+        415,
+      );
+    }
+  });
+  return storeImage(database, bytes, file.name, userId, deduplicate);
+}
+
+/**
+ * Stores an image the server read itself (an adventure map or monster token
+ * from the local 5etools copy) in the caller's images, reusing an identical
+ * one. It is decoded, optionally shrunk to `maxDimension` pixels on its
+ * longest side and encoded once, waiting for a free decode slot instead of
+ * failing when uploads are busy. Quotas apply as for uploads.
+ */
+export async function saveImportedImage(
+  database: DatabaseSync,
+  input: Buffer,
+  name: string,
+  userId: string,
+  options: { maxDimension?: number; limitInputPixels?: number } = {},
+): Promise<Screenshot> {
+  const bytes = await withImageDecode(true, () =>
+    encodeImage(input, {
+      limitInputPixels: options.limitInputPixels ?? 40_000_000,
+      maxDimension: options.maxDimension,
+    }),
+  );
+  return storeImage(database, bytes, name, userId, true);
+}
+
+/**
+ * Decodes a PNG, JPEG, WebP or GIF and encodes it as WebP. Without
+ * `maxDimension` the result is byte-identical for identical input, so a token
+ * imported twice (by hand or with an adventure) is stored once.
+ */
+async function encodeImage(
+  input: Buffer,
+  options: { limitInputPixels: number; maxDimension?: number },
+): Promise<Buffer> {
+  const image = sharp(input, {
+    animated: !options.maxDimension,
+    limitInputPixels: options.limitInputPixels,
+  });
+  const metadata = await image.metadata();
+  if (!["png", "jpeg", "webp", "gif"].includes(metadata.format ?? ""))
+    throw new Error("Unsupported decoded image format");
+  if (!options.maxDimension)
+    return image.rotate().webp({ quality: 88 }).toBuffer();
+  // Large maps: one resize and a faster encode (about 2 s for 2560 px).
+  return image
+    .rotate()
+    .resize(options.maxDimension, options.maxDimension, {
+      fit: "inside",
+      withoutEnlargement: true,
+    })
+    .webp({ quality: 88, effort: 2 })
+    .toBuffer();
+}
+
+async function storeImage(
+  database: DatabaseSync,
+  bytes: Buffer,
+  name: string,
+  userId: string,
+  deduplicate: boolean,
+): Promise<Screenshot> {
+  const settings = getServerSettings(database);
   const id = crypto.randomUUID();
   const filename = `${id}.webp`;
-  let bytes: Buffer;
-  if (activeImageDecodes >= MAX_IMAGE_DECODES)
-    throw new PublicApiError(
-      "Image processing is busy. Please try again shortly.",
-      503,
-    );
-  activeImageDecodes += 1;
-  try {
-    const image = sharp(Buffer.from(await file.arrayBuffer()), {
-      animated: true,
-      limitInputPixels: 40_000_000,
-    });
-    const metadata = await image.metadata();
-    if (!["png", "jpeg", "webp", "gif"].includes(metadata.format ?? ""))
-      throw new Error("Unsupported decoded image format");
-    bytes = await image.rotate().webp({ quality: 88 }).toBuffer();
-  } catch {
-    throw new PublicApiError(
-      "The uploaded file is not a valid supported image.",
-      415,
-    );
-  } finally {
-    activeImageDecodes -= 1;
-  }
   const hash = deduplicate ? tokenHash(bytes) : null;
   if (deduplicate) {
     const existing = await findReusableToken(database, userId, bytes);
@@ -135,7 +212,7 @@ export async function saveScreenshot(
       ).run(
         id,
         filename,
-        path.basename(file.name).slice(0, 160) || "screenshot",
+        path.basename(name).slice(0, 160) || "screenshot",
         "image/webp",
         bytes.length,
         userId,
@@ -154,7 +231,7 @@ export async function saveScreenshot(
   }
   return {
     id,
-    name: file.name,
+    name,
     size: bytes.length,
     uploadedBy: userId,
     createdAt: new Date(now).toISOString(),

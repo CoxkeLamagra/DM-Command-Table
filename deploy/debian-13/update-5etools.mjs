@@ -367,22 +367,61 @@ export async function addMaps(
   };
 }
 
-/** Makes sure the application account can read what Git wrote. */
-async function ensureReadable(folder, account, log) {
+/**
+ * `folder` when it is a real directory below `top` with no symbolic link on
+ * the way, else null. `top` must already be a real path.
+ */
+export function containedFolder(folder, top) {
+  try {
+    if (!lstatSync(folder).isDirectory()) return null;
+    const real = realpathSync(folder);
+    return real === folder && real.startsWith(top + path.sep) ? real : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Makes sure the application account can read what Git wrote. The folder must
+ * be a real directory inside the checkout: chmod follows a symbolic link given
+ * on its command line, so a link committed upstream (or made by the checkout's
+ * owner) must never point a root chmod at /etc or /root. chmod runs as the
+ * checkout's owner, who already owns everything Git wrote.
+ */
+export async function ensureReadable(
+  folder,
+  top,
+  account,
+  log,
+  { owner = ownerOf(top) } = {},
+) {
   if (!account || !existsSync(folder)) return;
+  const target = containedFolder(folder, top);
+  if (!target) {
+    log(
+      `Skipping permissions for ${folder}: it is not a plain folder inside ${top}.`,
+    );
+    return;
+  }
   const unreadable = await new Promise((resolve) =>
     execFile(
       "/usr/bin/find",
-      [folder, "-maxdepth", "4", "!", "-readable", "-print", "-quit"],
+      [target, "-maxdepth", "4", "!", "-readable", "-print", "-quit"],
       { ...account, timeout: 120000, env: { PATH: "/usr/bin:/bin" } },
       (error, stdout) => resolve(error ? "unknown" : String(stdout).trim()),
     ),
   );
   if (!unreadable) return;
-  log(`Making ${folder} readable for the application account…`);
+  log(`Making ${target} readable for the application account…`);
   await new Promise((resolve, reject) =>
-    execFile("/usr/bin/chmod", ["-R", "a+rX", "--", folder], (error) =>
-      error ? reject(error) : resolve(),
+    execFile(
+      "/usr/bin/chmod",
+      ["-R", "a+rX", "--", target],
+      {
+        env: { PATH: "/usr/bin:/bin" },
+        ...(process.getuid?.() === 0 && owner.uid !== 0 ? owner : {}),
+      },
+      (error) => (error ? reject(error) : resolve()),
     ),
   );
 }
@@ -439,15 +478,17 @@ export async function run({
               })
             : await check(repo, git);
       if (mode === "update") {
+        // The data folder holds the bestiary and the adventures.
         const readable =
           repo.id === "bestiary"
-            ? path.join(repo.toplevel, "data", "bestiary")
+            ? path.join(repo.toplevel, "data")
             : path.join(repo.toplevel, "bestiary");
-        await ensureReadable(readable, account, log);
+        await ensureReadable(readable, repo.toplevel, account, log);
       }
       if (repo.id === "tokens" && mode !== "check" && result.maps)
         await ensureReadable(
           path.join(repo.toplevel, MAPS_FOLDER),
+          repo.toplevel,
           account,
           log,
         );
