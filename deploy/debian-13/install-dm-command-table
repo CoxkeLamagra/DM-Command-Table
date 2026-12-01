@@ -4,7 +4,7 @@ set +x
 set -euo pipefail
 umask 077
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-RELEASE=v12.8.0
+RELEASE=v12.8.1
 REPOSITORY=https://github.com/CoxkeLamagra/DM-Command-Table.git
 RESUME=false
 WITH_5ETOOLS=true
@@ -127,7 +127,7 @@ if [[ $WITH_5ETOOLS == true ]]; then
     shift 3
     available=$(free_mb "$(dirname -- "$target")")
     if [[ ! $available =~ ^[0-9]+$ ]] || (( available < needed )); then
-      echo "Not enough free disk space for $target: ${available:-unknown} MiB free, at least $needed MiB needed. Free space or rerun with --resume --without-5etools." >&2
+      echo "Not enough free disk space for $target: ${available:-unknown} MiB free, at least $needed MiB needed. Free space or rerun with --resume ${SPACE_HINT:---without-5etools}." >&2
       return 1
     fi
     rm -rf -- "$target.partial"
@@ -149,7 +149,7 @@ if [[ $WITH_5ETOOLS == true ]]; then
       # about 2.5 GB), not the whole image repository.
       IMAGE_FOLDERS=(bestiary/tokens)
       IMAGE_SPACE=2048
-      if [[ $WITH_MAPS == true ]]; then IMAGE_FOLDERS+=(adventure); IMAGE_SPACE=8192; fi
+      if [[ $WITH_MAPS == true ]]; then IMAGE_FOLDERS+=(adventure); IMAGE_SPACE=8192; SPACE_HINT='--without-adventure-maps (or --without-5etools)'; fi
       clone_5etools "$FIVEETOOLS_IMAGES" "$FIVEETOOLS_IMAGES_REPOSITORY" "$IMAGE_SPACE" --filter=blob:none --sparse
       (umask 022; /usr/bin/git -C "$FIVEETOOLS_IMAGES.partial" sparse-checkout set "${IMAGE_FOLDERS[@]}")
       mv -T -- "$FIVEETOOLS_IMAGES.partial" "$FIVEETOOLS_IMAGES"

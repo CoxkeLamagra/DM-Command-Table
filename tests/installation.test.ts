@@ -55,6 +55,12 @@ function installFixture(mode: string) {
       `const file=root+"/account-"+args[1];if(args[0]==="passwd"&&fs.existsSync(file))console.log(fs.readFileSync(file,"utf8"));else process.exit(2);`,
   );
   stub("dpkg", "console.log('amd64');");
+  // Free space is simulated, so the result never depends on the host's /tmp
+  // (the update runs these tests on servers with a small /tmp).
+  stub(
+    "df",
+    `console.log("Filesystem 1048576-blocks Used Available Capacity Mounted on");console.log("/dev/test 200000 1000 ${mode === "low-disk" ? 3000 : 100000} 1% /");`,
+  );
   stub(
     "apt-get",
     preamble +
@@ -307,6 +313,24 @@ for (const mode of ["existing", "build-failure", "health-failure"]) {
     }
   });
 }
+
+test("installer stops before cloning when the disk is too small for the maps", () => {
+  const f = installFixture("low-disk");
+  try {
+    assert.notEqual(f.result.status, 0);
+    assert.match(
+      f.result.stderr,
+      /Not enough free disk space for .*\/opt\/5etools-img: 3000 MiB free, at least 8192 MiB needed\. Free space or rerun with --resume --without-adventure-maps/,
+    );
+    assert.doesNotMatch(f.result.stdout, /Initial install token/);
+    assert.doesNotMatch(
+      readFileSync(f.root + "/commands", "utf8"),
+      /5etools-img\.git/,
+    );
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
 
 test("installer can leave out the adventure maps", () => {
   const f = installFixture("without-maps");
