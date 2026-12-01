@@ -2,6 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.6.1 — 2026-12-01
+
+- **From adventure** now puts each chapter's full text in its session's notes instead of creating story beats. The notes start with a list of the chapter's sections, followed by the text with coloured section headings, underlined subsections and read-aloud boxes in their own colour. A chapter too long for one note continues in a "(part 2)" session. Run-in labels such as "Character Hook." are bold.
+- API routes, data formats, the database schema (version 4) and the update helpers are unchanged; no `install-gui-updater` run is needed. Campaigns already created with 12.6.0 are not changed.
+
 ## 12.6.0 — 2026-12-01
 
 - **From adventure** in the sidebar creates a new campaign from a published adventure in the local 5etools copy (`data/adventures.json` and `data/adventure/`). Each chapter becomes a planned session, a campaign-notes section or nothing; a session chapter's sections become Planned story beats linked to that session. 5etools tags are turned into plain text, read-aloud boxes are marked and maps are noted but not included. The campaign is an independent copy created through the normal campaign import. The website is never contacted; without a local copy the feature explains how to add one.

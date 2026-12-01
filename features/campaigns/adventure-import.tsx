@@ -154,15 +154,6 @@ export function AdventureImportDialog({
   }
 
   const sessionCount = roles.filter((role) => role === "session").length;
-  const beatCount =
-    preview?.chapters.reduce(
-      (sum, chapter, position) =>
-        roles[position] === "session"
-          ? sum + Math.max(chapter.sections.length, 1)
-          : sum,
-      0,
-    ) ?? 0;
-
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-h-[88vh] overflow-y-auto border-white/10 bg-[#151820] text-stone-100 sm:max-w-2xl">
@@ -170,7 +161,7 @@ export function AdventureImportDialog({
           <DialogTitle>New campaign from adventure</DialogTitle>
           <DialogDescription className="text-stone-400">
             {preview
-              ? "Each chapter set to Session becomes a planned session, with its sections as story beats."
+              ? "Each chapter set to Session becomes a planned session with the chapter's full text in its notes."
               : "Adventures from this server's local 5etools copy."}
           </DialogDescription>
         </DialogHeader>
@@ -289,9 +280,9 @@ export function AdventureImportDialog({
             </ol>
             <p className="text-sm text-stone-300">
               Creates {sessionCount} planned session
-              {sessionCount === 1 ? "" : "s"} and about {beatCount} story beat
-              {beatCount === 1 ? "" : "s"}. Maps, images and monsters are not
-              included; the campaign is a copy you can change freely.
+              {sessionCount === 1 ? "" : "s"}, each with its chapter&apos;s text
+              in the session notes. Maps, images and monsters are not included;
+              the campaign is a copy you can change freely.
             </p>
             <div className="flex flex-wrap justify-between gap-2">
               <Button

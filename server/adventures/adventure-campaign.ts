@@ -6,9 +6,10 @@ import { escapeHtml, renderEntries, renderInline } from "./adventure-html.ts";
  * Turns a 5etools adventure into a portable campaign (the same format as a
  * campaign export), so it is created through the normal campaign import.
  *
- * - Each chapter chosen as "session" becomes one planned session. Its named
- *   top-level sections become story beats in that chapter, linked to the
- *   session; text outside those sections goes into the session notes.
+ * - Each chapter chosen as "session" becomes one planned session whose notes
+ *   hold the whole chapter: a list of its sections, then the text with
+ *   coloured section headings and marked read-aloud boxes. A chapter too long
+ *   for one note is split over "(part 2)" sessions. No story beats are made.
  * - Chapters chosen as "notes" (by default introductions and overviews) are
  *   added to the campaign notes, after a short "Running this adventure" guide.
  * - "skip" chapters (by default credits and appendices) are left out.
@@ -33,7 +34,7 @@ export type AdventurePreview = {
 
 /** Room left below the 1,000,000-character field limit for sanitizer changes. */
 export const NOTES_LIMIT = 900_000;
-const BEAT_TYPES = new Set(["section", "entries"]);
+const SECTION_TYPES = new Set(["section", "entries"]);
 
 type Entry = Record<string, unknown>;
 const isEntry = (value: unknown): value is Entry =>
@@ -72,12 +73,12 @@ function chapterName(entry: unknown, index: number, summary: AdventureSummary) {
   return plain(name) || `Chapter ${index + 1}`;
 }
 
-function isBeat(entry: unknown): entry is Entry {
+function isSection(entry: unknown): entry is Entry {
   return (
     isEntry(entry) &&
     typeof entry.name === "string" &&
     entry.name.trim() !== "" &&
-    BEAT_TYPES.has(String(entry.type ?? "entries"))
+    SECTION_TYPES.has(String(entry.type ?? "entries"))
   );
 }
 
@@ -93,7 +94,7 @@ export function previewAdventure(file: AdventureFile): AdventurePreview {
         name,
         role: empty ? "skip" : defaultChapterRole(name),
         sections: asList(isEntry(entry) ? entry.entries : [])
-          .filter(isBeat)
+          .filter(isSection)
           .map((section) => plain(String(section.name))),
       };
     }),
@@ -117,6 +118,19 @@ function chunk(pieces: string[], limit: number): string[] {
   }
   if (current || !chunks.length) chunks.push(current);
   return chunks;
+}
+
+/**
+ * One top-level part of a chapter as HTML; a section too long for one note is
+ * returned as its heading plus each child, so it can be split between parts.
+ */
+function sectionPieces(item: unknown): string[] {
+  const html = renderEntries([item], 0, 0);
+  if (html.length <= NOTES_LIMIT / 2 || !isSection(item)) return [html];
+  return [
+    renderEntries([{ type: "section", name: item.name, entries: [] }], 0, 0),
+    ...asList(item.entries).map((child) => renderEntries([child], 0, 1)),
+  ];
 }
 
 function levels(summary: AdventureSummary): string {
@@ -157,91 +171,36 @@ export function buildAdventureCampaign(
     sortOrder: number;
     encounters: [];
   }[] = [];
-  const story: {
-    id: string;
-    title: string;
-    chapter: string;
-    details: string;
-    status: "planned";
-    sortOrder: number;
-    sessionIds: string[];
-  }[] = [];
 
   for (const chapter of sessionChapters) {
-    const sessionId = crypto.randomUUID();
-    const chapterLabel = clip(chapter.name, 200);
-    const intro: unknown[] = [];
-    const beatTitles: string[] = [];
-    for (const child of asList(
-      isEntry(chapter.entry) ? chapter.entry.entries : [],
-    )) {
-      if (!isBeat(child)) {
-        intro.push(child);
-        continue;
-      }
-      const title = plain(String(child.name)) || "Untitled";
-      const parts = chunk(
-        asList(child.entries).map((item) => renderEntries([item])),
-        NOTES_LIMIT,
-      );
-      parts.forEach((details, part) => {
-        const beatTitle = clip(
-          part ? `${title} (part ${part + 1})` : title,
-          200,
-        );
-        beatTitles.push(beatTitle);
-        story.push({
-          id: crypto.randomUUID(),
-          title: beatTitle,
-          chapter: chapterLabel,
-          details,
-          status: "planned",
-          sortOrder: story.length,
-          sessionIds: [sessionId],
-        });
-      });
-    }
-    if (!beatTitles.length && intro.length) {
-      // A chapter without named sections becomes one beat holding all its text.
-      const parts = chunk(
-        intro.map((item) => renderEntries([item])),
-        NOTES_LIMIT,
-      );
-      intro.length = 0;
-      parts.forEach((details, part) => {
-        const beatTitle = clip(
+    const contents = chapter.sections.length
+      ? `<p><strong>In this chapter</strong></p><ul>${chapter.sections
+          .map((section) => `<li>${escapeHtml(section)}</li>`)
+          .join("")}</ul><p><br></p>`
+      : "";
+    const parts = chunk(
+      asList(isEntry(chapter.entry) ? chapter.entry.entries : []).flatMap(
+        sectionPieces,
+      ),
+      NOTES_LIMIT - contents.length - 200,
+    );
+    parts.forEach((body, part) => {
+      const continued =
+        part < parts.length - 1
+          ? `<p><br></p><p><em>Continued in part ${part + 2}.</em></p>`
+          : "";
+      sessions.push({
+        id: crypto.randomUUID(),
+        title: clip(
           part ? `${chapter.name} (part ${part + 1})` : chapter.name,
           200,
-        );
-        beatTitles.push(beatTitle);
-        story.push({
-          id: crypto.randomUUID(),
-          title: beatTitle,
-          chapter: chapterLabel,
-          details,
-          status: "planned",
-          sortOrder: story.length,
-          sessionIds: [sessionId],
-        });
+        ),
+        date: "",
+        notes: `${part ? "" : contents}${body}${continued}`,
+        status: "planned",
+        sortOrder: sessions.length,
+        encounters: [],
       });
-    }
-    const overview = beatTitles.length
-      ? `<p><strong>Story beats in this chapter</strong></p><ul>${beatTitles
-          .map((title) => `<li>${escapeHtml(title)}</li>`)
-          .join("")}</ul>`
-      : "";
-    const [introHtml = ""] = chunk(
-      intro.map((item) => renderEntries([item])),
-      NOTES_LIMIT - overview.length,
-    );
-    sessions.push({
-      id: sessionId,
-      title: chapterLabel,
-      date: "",
-      notes: `${introHtml}${overview}`,
-      status: "planned",
-      sortOrder: sessions.length,
-      encounters: [],
     });
   }
 
@@ -254,13 +213,23 @@ export function buildAdventureCampaign(
   let notes =
     `<p><strong>Running this adventure</strong></p>` +
     `<p><strong>${escapeHtml(summary.name)}</strong>${facts.length ? `<br>${facts.join(" · ")}` : ""}</p>` +
-    `<p>Each chapter below is a planned session. Open a session to see its story beats; mark beats Active or Happened as the party plays them, and add players, dates and encounters as you go.</p>` +
+    `<p>Each chapter below is a planned session. Open a session to read the chapter in its notes, then add players, dates, encounters and your own story beats as you go.</p>` +
     `<ol>${sessions.map((session) => `<li>${escapeHtml(session.title)}</li>`).join("")}</ol>` +
     `<p><em>Created from the local 5etools copy (${escapeHtml(summary.id)}). This is a one-time copy: change anything to suit your table. Maps and images are not included.</em></p>`;
   for (const chapter of chapters.filter((item) => item.role === "notes")) {
-    notes += `<p><strong>${escapeHtml(chapter.name)}</strong></p>${renderEntries(
-      asList(isEntry(chapter.entry) ? chapter.entry.entries : chapter.entry),
-    )}`;
+    notes += renderEntries(
+      [
+        {
+          type: "section",
+          name: chapter.name,
+          entries: asList(
+            isEntry(chapter.entry) ? chapter.entry.entries : chapter.entry,
+          ),
+        },
+      ],
+      0,
+      0,
+    );
     if (notes.length > NOTES_LIMIT)
       throw new PublicApiError(
         `The campaign notes would be too long. Choose Session or Skip for "${clip(chapter.name, 80)}".`,
@@ -279,7 +248,7 @@ export function buildAdventureCampaign(
     monsters: [],
     players: [],
     sessions,
-    story,
+    story: [],
     combat: null,
   };
 }
