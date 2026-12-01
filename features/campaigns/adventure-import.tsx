@@ -65,6 +65,7 @@ export function AdventureImportDialog({
   const [roles, setRoles] = useState<AdventureChapterRole[]>([]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [importMonsters, setImportMonsters] = useState(false);
 
   useEffect(() => {
     if (!open || list) return;
@@ -131,14 +132,28 @@ export function AdventureImportDialog({
     if (!preview) return;
     setBusy(true);
     try {
-      const campaign = await createAdventureCampaign(preview.adventure.id, {
-        name: name.trim() || preview.adventure.name,
-        chapters: preview.chapters.map((chapter, position) => ({
-          index: chapter.index,
-          role: roles[position] ?? chapter.role,
-        })),
-      });
+      const { campaign, monsters } = await createAdventureCampaign(
+        preview.adventure.id,
+        {
+          name: name.trim() || preview.adventure.name,
+          monsters: importMonsters && creatureCount > 0,
+          chapters: preview.chapters.map((chapter, position) => ({
+            index: chapter.index,
+            role: roles[position] ?? chapter.role,
+          })),
+        },
+      );
       onCreated(campaign);
+      if (monsters) {
+        const notes = [
+          monsters.missing.length &&
+            `${monsters.missing.length} not found in the local copy (${monsters.missing.slice(0, 5).join(", ")}${monsters.missing.length > 5 ? ", …" : ""})`,
+          monsters.withoutToken && `${monsters.withoutToken} without a token`,
+        ].filter(Boolean);
+        const message = `${monsters.imported} monster${monsters.imported === 1 ? "" : "s"} added to the Bestiary${notes.length ? `; ${notes.join("; ")}` : ""}.`;
+        if (notes.length) toast.warning(message);
+        else toast.success(message);
+      }
       onOpenChange(false);
       setPreview(null);
       setQuery("");
@@ -154,6 +169,13 @@ export function AdventureImportDialog({
   }
 
   const sessionCount = roles.filter((role) => role === "session").length;
+  const creatureCount = new Set(
+    preview?.chapters.flatMap((chapter, position) =>
+      (roles[position] ?? chapter.role) === "skip"
+        ? []
+        : chapter.creatures.map((key) => key.toLowerCase()),
+    ) ?? [],
+  ).size;
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="max-h-[88vh] overflow-y-auto border-white/10 bg-[#151820] text-stone-100 sm:max-w-2xl">
@@ -278,11 +300,28 @@ export function AdventureImportDialog({
                 </li>
               ))}
             </ol>
+            <label className="flex items-start gap-3 rounded-md border border-white/10 px-3 py-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1 size-4 accent-amber-300"
+                checked={importMonsters && creatureCount > 0}
+                disabled={creatureCount === 0}
+                onChange={(event) => setImportMonsters(event.target.checked)}
+              />
+              <span>
+                Also import the adventure&apos;s monsters into the Bestiary
+                <span className="block text-xs text-stone-400">
+                  {creatureCount
+                    ? `${creatureCount} creature${creatureCount === 1 ? "" : "s"} from the included chapters, with tokens, from the local 5etools copy.`
+                    : "The included chapters name no creatures."}
+                </span>
+              </span>
+            </label>
             <p className="text-sm text-stone-300">
               Creates {sessionCount} planned session
               {sessionCount === 1 ? "" : "s"}, each with its chapter&apos;s text
-              in the session notes. Maps, images and monsters are not included;
-              the campaign is a copy you can change freely.
+              in the session notes. Maps and images are not included; the
+              campaign is a copy you can change freely.
             </p>
             <div className="flex flex-wrap justify-between gap-2">
               <Button

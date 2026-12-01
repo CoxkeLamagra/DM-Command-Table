@@ -2,6 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
+## Unreleased
+
+- **From adventure** has a new option, **Also import the adventure's monsters into the Bestiary**. It adds every creature the included chapters name to the new campaign's Bestiary, from the local 5etools copy, with its token. Monsters are converted exactly as in **Bestiary → Import monsters**, identical stat blocks are shared between campaigns and identical tokens are stored once per account. Creatures that are not in the local copy are listed when the import finishes. Curse of Strahd adds 181 monsters and about 5 MiB of tokens in roughly 9 seconds.
+- `POST /api/adventures/:id/campaign` accepts `monsters: true` and returns `monsters: { imported, missing, withoutToken }`; `GET /api/adventures/:id` lists each chapter's `creatures`. The database schema (version 4) and the update helpers are unchanged.
+
 ## 12.6.1 — 2026-12-01
 
 - **From adventure** now puts each chapter's full text in its session's notes instead of creating story beats. The notes start with a list of the chapter's sections, followed by the text with coloured section headings, underlined subsections and read-aloud boxes in their own colour. A chapter too long for one note continues in a "(part 2)" session. Run-in labels such as "Character Hook." are bold.

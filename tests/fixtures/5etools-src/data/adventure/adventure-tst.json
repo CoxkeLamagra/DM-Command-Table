@@ -57,7 +57,13 @@
                   "rows": [
                     ["1", "Bats"],
                     [
-                      { "type": "cell", "roll": { "min": 2, "max": 4 } },
+                      {
+                        "type": "cell",
+                        "roll": {
+                          "min": 2,
+                          "max": 4
+                        }
+                      },
                       "Nothing"
                     ]
                   ]
@@ -78,7 +84,10 @@
         {
           "type": "section",
           "name": "The Village",
-          "entries": ["A quiet village without named sections."]
+          "entries": [
+            "A quiet village without named sections.",
+            "An {@creature Offline drake|LOCAL} guards two {@creature offline wyrmling|local|wyrmlings}; a {@creature Missing beast|LOCAL} is only a rumour."
+          ]
         },
         {
           "type": "section",

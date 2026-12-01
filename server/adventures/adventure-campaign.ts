@@ -1,6 +1,7 @@
 import { PublicApiError } from "../http/errors.ts";
 import type { AdventureFile, AdventureSummary } from "./adventure-source.ts";
 import { escapeHtml, renderEntries, renderInline } from "./adventure-html.ts";
+import { collectCreatures } from "./adventure-monsters.ts";
 
 /**
  * Turns a 5etools adventure into a portable campaign (the same format as a
@@ -25,6 +26,8 @@ export type AdventureChapterPreview = {
   name: string;
   role: ChapterRole;
   sections: string[];
+  /** Creatures the chapter refers to, as "name|SOURCE" keys. */
+  creatures: string[];
 };
 
 export type AdventurePreview = {
@@ -96,9 +99,25 @@ export function previewAdventure(file: AdventureFile): AdventurePreview {
         sections: asList(isEntry(entry) ? entry.entries : [])
           .filter(isSection)
           .map((section) => plain(String(section.name))),
+        creatures: collectCreatures(entry).map(
+          (creature) => `${creature.name}|${creature.source}`,
+        ),
       };
     }),
   };
+}
+
+/** Entries of every chapter that is not skipped, with the DM's choices applied. */
+export function includedChapterEntries(
+  file: AdventureFile,
+  choices: ChapterChoice[] = [],
+): unknown[] {
+  const roles = new Map(choices.map((choice) => [choice.index, choice.role]));
+  return previewAdventure(file)
+    .chapters.filter(
+      (chapter) => (roles.get(chapter.index) ?? chapter.role) !== "skip",
+    )
+    .map((chapter) => file.data[chapter.index]);
 }
 
 /** HTML pieces joined into chunks of at most `limit` characters. */

@@ -21,6 +21,8 @@ import {
   renderInline,
 } from "../server/adventures/adventure-html.ts";
 import { validatePortableCampaign } from "../server/campaigns/campaign-portable.ts";
+import { collectCreatures } from "../server/adventures/adventure-monsters.ts";
+import { mkdtempSync, rmSync } from "node:fs";
 import { sanitizeRichText } from "../server/security/sanitize-rich-text.ts";
 
 const fixture = path.resolve("tests/fixtures/5etools-src");
@@ -248,10 +250,38 @@ test("a chapter too long for one note is split over several sessions", () => {
   assert.doesNotMatch(campaign.sessions[1]!.notes, /In this chapter/);
 });
 
+test("creature references are collected once each, with the default source", () => {
+  assert.deepEqual(
+    collectCreatures([
+      "Two {@creature goblin} and a {@creature Goblin|mm|goblins}.",
+      { entries: ["{@creature Ogre|XMM} {@creature goblin||boss}"] },
+    ]),
+    [
+      { name: "goblin", source: "MM" },
+      { name: "Ogre", source: "XMM" },
+    ],
+  );
+});
+
+test("the preview lists the creatures each chapter refers to", async () => {
+  resetLocalAdventures();
+  const file = (await readLocalAdventure("TST", fixture))!;
+  const chapters = previewAdventure(file).chapters;
+  assert.deepEqual(chapters[1]!.creatures, ["goblin|XMM"]);
+  assert.deepEqual(chapters[2]!.creatures, [
+    "Offline drake|LOCAL",
+    "offline wyrmling|LOCAL",
+    "Missing beast|LOCAL",
+  ]);
+});
+
 test("the API lists adventures and creates a campaign the caller owns", async () => {
   resetLocalAdventures();
   const previous = process.env.DM_COMMAND_TABLE_5ETOOLS_PATH;
   process.env.DM_COMMAND_TABLE_5ETOOLS_PATH = fixture;
+  const previousUploads = process.env.DM_COMMAND_TABLE_UPLOAD_PATH;
+  const uploads = mkdtempSync(path.join(tmpdir(), "dmct-adventure-uploads-"));
+  process.env.DM_COMMAND_TABLE_UPLOAD_PATH = uploads;
   const database = new DatabaseSync(":memory:");
   try {
     database.exec("PRAGMA foreign_keys = ON");
@@ -311,11 +341,55 @@ test("the API lists adventures and creates a campaign the caller owns", async ()
       await call("GET", `campaigns/${campaign.id}/story`)
     ).json()) as { story: unknown[] };
     assert.equal(story.story.length, 0);
+    const noMonsters = (await (
+      await call("GET", `campaigns/${campaign.id}/monsters`)
+    ).json()) as { monsters: unknown[] };
+    assert.equal(noMonsters.monsters.length, 0);
+
+    // With monsters: the included chapters' creatures, with tokens.
+    const withMonsters = await call("POST", "adventures/TST/campaign", {
+      monsters: true,
+    });
+    assert.equal(withMonsters.status, 201);
+    const body = (await withMonsters.json()) as {
+      campaign: { id: string };
+      monsters: { imported: number; missing: string[]; withoutToken: number };
+    };
+    assert.deepEqual(body.monsters, {
+      imported: 2,
+      missing: ["goblin", "Missing beast"],
+      withoutToken: 0,
+    });
+    const bestiary = (await (
+      await call("GET", `campaigns/${body.campaign.id}/monsters`)
+    ).json()) as {
+      monsters: {
+        name: string;
+        source: string;
+        token: string;
+        hitPoints: number;
+      }[];
+    };
+    const byName = Object.fromEntries(
+      bestiary.monsters.map((monster) => [monster.name, monster]),
+    );
+    assert.deepEqual(Object.keys(byName).sort(), [
+      "Offline drake",
+      "Offline wyrmling",
+    ]);
+    assert.equal(byName["Offline drake"]!.source, "LOCAL");
+    assert.equal(byName["Offline drake"]!.hitPoints, 42);
+    assert.match(byName["Offline drake"]!.token, /\/api\/screenshots\//);
+    assert.equal(byName["Offline wyrmling"]!.token, "");
   } finally {
     database.close();
     if (previous === undefined)
       delete process.env.DM_COMMAND_TABLE_5ETOOLS_PATH;
     else process.env.DM_COMMAND_TABLE_5ETOOLS_PATH = previous;
+    if (previousUploads === undefined)
+      delete process.env.DM_COMMAND_TABLE_UPLOAD_PATH;
+    else process.env.DM_COMMAND_TABLE_UPLOAD_PATH = previousUploads;
+    rmSync(uploads, { recursive: true, force: true });
     resetLocalAdventures();
   }
 });

@@ -1,8 +1,13 @@
 import { z } from "zod";
 import {
   buildAdventureCampaign,
+  includedChapterEntries,
   previewAdventure,
 } from "../adventures/adventure-campaign.ts";
+import {
+  collectCreatures,
+  importAdventureMonsters,
+} from "../adventures/adventure-monsters.ts";
 import {
   listLocalAdventures,
   readLocalAdventure,
@@ -28,6 +33,8 @@ export async function getAdventure({ params }: RouteInput) {
 
 const createSchema = z.object({
   name: z.string().trim().max(120).optional(),
+  /** Also add the creatures the included chapters refer to, to the Bestiary. */
+  monsters: z.boolean().default(false),
   chapters: z
     .array(
       z.object({
@@ -39,7 +46,10 @@ const createSchema = z.object({
     .default([]),
 });
 
-/** Creates a new campaign owned by the caller from one adventure. */
+/**
+ * Creates a new campaign owned by the caller from one adventure, optionally
+ * with the adventure's monsters (`monsters: { imported, missing, withoutToken }`).
+ */
 export async function createAdventureCampaign({
   request,
   database,
@@ -55,5 +65,13 @@ export async function createAdventureCampaign({
     buildAdventureCampaign(file, input.chapters, input.name),
     { keepName: true },
   );
-  return apiJson({ campaign }, 201);
+  const monsters = input.monsters
+    ? await importAdventureMonsters(
+        database,
+        context.userId,
+        campaign.id,
+        collectCreatures(includedChapterEntries(file, input.chapters)),
+      )
+    : null;
+  return apiJson({ campaign, monsters }, 201);
 }
