@@ -7,7 +7,8 @@
  * their nested entries, so new 5etools formats degrade to plain text.
  */
 
-const READ_ALOUD_COLOR = "#f0c674";
+const READ_ALOUD_COLOR = "#8ec5ff";
+const SECTION_COLOR = "#f0c674";
 const MAX_DEPTH = 40;
 
 export function escapeHtml(value: string): string {
@@ -82,6 +83,9 @@ function renderTag(tag: string, content: string): string {
     case "color":
     case "highlight":
       return first;
+    case "area":
+      // Area references double as run-in labels ("Character Hook."), so bold.
+      return `<strong>${first}</strong>`;
     case "h":
       return "Hit: ";
     case "m":
@@ -140,10 +144,18 @@ const isEntry = (value: unknown): value is Entry =>
 const asList = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : value === undefined ? [] : [value];
 
-function heading(name: unknown): string {
-  return typeof name === "string" && name.trim()
-    ? `<p><strong>${renderInline(name)}</strong></p>`
-    : "";
+/**
+ * Headings by nesting level, since rich text has no heading tags: a top-level
+ * section is a coloured bold line after a blank line, the next level is bold
+ * and underlined, and deeper levels are bold.
+ */
+function heading(name: unknown, level = 9): string {
+  if (typeof name !== "string" || !name.trim()) return "";
+  const text = renderInline(name);
+  if (level <= 0)
+    return `<p><br></p><p><font color="${SECTION_COLOR}"><strong>${text}</strong></font></p>`;
+  if (level === 1) return `<p><br></p><p><strong><u>${text}</u></strong></p>`;
+  return `<p><strong>${text}</strong></p>`;
 }
 
 function cellText(value: unknown, depth: number): string {
@@ -196,15 +208,15 @@ function imageNote(entry: Entry): string {
   return `<p><em>(${kind}${title ? `: ${renderInline(title)}` : ""}, not included)</em></p>`;
 }
 
-function renderEntry(entry: unknown, depth: number): string {
+function renderEntry(entry: unknown, depth: number, level: number): string {
   if (depth > MAX_DEPTH) return "";
   if (typeof entry === "string")
     return entry.trim() ? `<p>${renderInline(entry)}</p>` : "";
   if (typeof entry === "number") return `<p>${entry}</p>`;
-  if (Array.isArray(entry)) return renderEntries(entry, depth + 1);
+  if (Array.isArray(entry)) return renderEntries(entry, depth + 1, level);
   if (!isEntry(entry)) return "";
-  const children = () =>
-    renderEntries(asList(entry.entries ?? entry.entry), depth + 1);
+  const children = (next = level) =>
+    renderEntries(asList(entry.entries ?? entry.entry), depth + 1, next);
   switch (entry.type) {
     case "insetReadaloud":
       return `<div><p><font color="${READ_ALOUD_COLOR}"><strong>Read aloud${
@@ -215,7 +227,7 @@ function renderEntry(entry: unknown, depth: number): string {
         .map((item) =>
           typeof item === "string"
             ? `<p><em>${renderInline(item)}</em></p>`
-            : renderEntry(item, depth + 1),
+            : renderEntry(item, depth + 1, level),
         )
         .join("")}</div>`;
     case "inset":
@@ -252,13 +264,13 @@ function renderEntry(entry: unknown, depth: number): string {
         })
         .join("");
       const caption = heading(entry.caption ?? entry.name);
-      const footer = renderEntries(asList(entry.footnotes), depth + 1);
+      const footer = renderEntries(asList(entry.footnotes), depth + 1, level);
       return rows || caption
         ? `${caption}${rows ? `<ul>${rows}</ul>` : ""}${footer}`
         : "";
     }
     case "tableGroup":
-      return `${heading(entry.name)}${renderEntries(asList(entry.tables), depth + 1)}`;
+      return `${heading(entry.name)}${renderEntries(asList(entry.tables), depth + 1, level)}`;
     case "quote": {
       const by =
         typeof entry.by === "string" && entry.by
@@ -272,7 +284,7 @@ function renderEntry(entry: unknown, depth: number): string {
         .map((item) =>
           typeof item === "string"
             ? `<p><em>${renderInline(item)}</em></p>`
-            : renderEntry(item, depth + 1),
+            : renderEntry(item, depth + 1, level),
         )
         .join("")}${by}</div>`;
     }
@@ -304,7 +316,7 @@ function renderEntry(entry: unknown, depth: number): string {
         .map((item) =>
           typeof item === "string"
             ? renderInline(item)
-            : renderEntries([item], depth + 1),
+            : renderEntries([item], depth + 1, level),
         )
         .join("")}</p>`;
     case "link":
@@ -313,11 +325,17 @@ function renderEntry(entry: unknown, depth: number): string {
         : "";
     default:
       // section, entries and anything new: heading plus nested entries.
-      return `${heading(entry.name)}${children()}`;
+      return entry.name
+        ? `${heading(entry.name, level)}${children(level + 1)}`
+        : children();
   }
 }
 
 /** A list of 5etools entries as rich-text HTML. */
-export function renderEntries(entries: unknown[], depth = 0): string {
-  return entries.map((entry) => renderEntry(entry, depth)).join("");
+export function renderEntries(
+  entries: unknown[],
+  depth = 0,
+  level = 9,
+): string {
+  return entries.map((entry) => renderEntry(entry, depth, level)).join("");
 }

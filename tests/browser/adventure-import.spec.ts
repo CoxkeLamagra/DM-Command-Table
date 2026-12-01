@@ -38,9 +38,8 @@ test("a new campaign is created from an adventure in the local 5etools copy", as
   await expect(
     page.locator("#campaign option:checked", { hasText: "Browser delve" }),
   ).toHaveCount(1);
-  await menu.getByRole("button", { name: "Story", exact: true }).click();
-  await expect(page.getByText("Area 1: Entrance").first()).toBeVisible();
-  await expect(page.getByText("Area 2: Chasm").first()).toBeVisible();
   await menu.getByRole("button", { name: "Sessions", exact: true }).click();
   await expect(page.getByText("The Cave").first()).toBeVisible();
+  await menu.getByRole("button", { name: "Story", exact: true }).click();
+  await expect(page.getByText("Area 1: Entrance")).toHaveCount(0);
 });

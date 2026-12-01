@@ -81,6 +81,10 @@ test("inline 5etools tags become text and escaped HTML", () => {
     renderInline("{@adventure the Cave|TST|1|The Cave}"),
     "the Cave",
   );
+  assert.equal(
+    renderInline("{@area Character Hook.|009|x} A hook"),
+    "<strong>Character Hook.</strong> A hook",
+  );
 });
 
 test("adventure entries render within the rich-text policy", () => {
@@ -89,7 +93,18 @@ test("adventure entries render within the rich-text policy", () => {
     { type: "image", imageType: "map", title: "Big Map" },
     { type: "statblock", name: "Goblin" },
     { type: "hr" },
+    {
+      type: "list",
+      items: [
+        {
+          type: "item",
+          name: "Nested.",
+          entries: [{ type: "entries", entries: ["Inner text"] }],
+        },
+      ],
+    },
   ]);
+  assert.match(html, /<li><strong>Nested\.<\/strong> <p>Inner text<\/p><\/li>/);
   assert.match(html, /Read aloud/);
   assert.match(html, /<em>Read me\.<\/em>/);
   assert.match(html, /\(Map: Big Map, not included\)/);
@@ -106,7 +121,7 @@ test("default chapter roles keep introductions as notes and skip back matter", (
   assert.equal(defaultChapterRole("Credits"), "skip");
 });
 
-test("one session per chapter, with its sections as linked story beats", async () => {
+test("one session per chapter, with the whole chapter in its notes", async () => {
   resetLocalAdventures();
   const file = (await readLocalAdventure("TST", fixture))!;
   const preview = previewAdventure(file);
@@ -130,6 +145,7 @@ test("one session per chapter, with its sections as linked story beats", async (
   assert.match(campaign.campaign.notes, /Levels 1–3/);
   assert.match(campaign.campaign.notes, /Goblins &amp; worse &lt;lurk&gt;/);
   assert.doesNotMatch(campaign.campaign.notes, /fixture team\./);
+  assert.deepEqual(campaign.story, []);
 
   assert.deepEqual(
     campaign.sessions.map((session) => [session.title, session.status]),
@@ -138,29 +154,29 @@ test("one session per chapter, with its sections as linked story beats", async (
       ["The Village", "planned"],
     ],
   );
-  const cave = campaign.sessions[0]!;
-  assert.match(cave.notes, /<strong>level 1<\/strong>/);
-  assert.match(cave.notes, /Text inside a new entry type\./);
-  assert.match(cave.notes, /<li>Area 1: Entrance<\/li>/);
-
-  assert.deepEqual(
-    campaign.story.map((beat) => [beat.chapter, beat.title]),
-    [
-      ["The Cave", "Area 1: Entrance"],
-      ["The Cave", "Area 2: Chasm"],
-      ["The Village", "The Village"],
-    ],
-  );
-  assert.deepEqual(campaign.story[0]!.sessionIds, [cave.id]);
-  assert.deepEqual(campaign.story[2]!.sessionIds, [campaign.sessions[1]!.id]);
-  const entrance = campaign.story[0]!.details;
-  assert.match(entrance, /Four goblins attack\. A DC 12 Perception check/);
-  assert.match(entrance, /\(Map: Cave Map, not included\)/);
+  const cave = campaign.sessions[0]!.notes;
+  // Contents list first, then the text with coloured section headings.
   assert.match(
-    entrance,
-    /<li><strong>Loot\.<\/strong> potion of healing<\/li>/,
+    cave,
+    /^<p><strong>In this chapter<\/strong><\/p><ul><li>Area 1: Entrance<\/li><li>Area 2: Chasm<\/li><\/ul>/,
   );
-  assert.match(entrance, /d4: 2–4 · Event: Nothing/);
+  assert.match(cave, /<strong>level 1<\/strong>/);
+  assert.match(
+    cave,
+    /<font color="#f0c674"><strong>Area 1: Entrance<\/strong><\/font>/,
+  );
+  assert.match(cave, /Read aloud/);
+  assert.match(cave, /Four goblins attack\. A DC 12 Perception check/);
+  assert.match(cave, /\(Map: Cave Map, not included\)/);
+  assert.match(cave, /<li><strong>Loot\.<\/strong> potion of healing<\/li>/);
+  assert.match(cave, /d4: 2–4 · Event: Nothing/);
+  assert.match(cave, /<strong>Chasm<\/strong>/);
+  assert.match(cave, /Text inside a new entry type\./);
+  assert.ok(
+    cave.indexOf("Area 1: Entrance</strong></font>") <
+      cave.indexOf("Area 2: <strong>Chasm"),
+  );
+  assert.match(campaign.sessions[1]!.notes, /A quiet village/);
   assert.doesNotMatch(JSON.stringify(campaign), /\{@/);
 });
 
@@ -192,7 +208,7 @@ test("chapter choices change what becomes a session, notes or nothing", async ()
   );
 });
 
-test("very long sections are split over several beats within the notes limit", () => {
+test("a chapter too long for one note is split over several sessions", () => {
   const paragraph = `<p>${"x".repeat(1000)}</p>`;
   const file = {
     summary: {
@@ -221,10 +237,15 @@ test("very long sections are split over several beats within the notes limit", (
   };
   const campaign = validatePortableCampaign(buildAdventureCampaign(file));
   assert.deepEqual(
-    campaign.story.map((beat) => beat.title),
-    ["Long", "Long (part 2)"],
+    campaign.sessions.map((session) => session.title),
+    ["Huge", "Huge (part 2)"],
   );
-  assert.ok(campaign.story.every((beat) => beat.details.length <= NOTES_LIMIT));
+  assert.ok(
+    campaign.sessions.every((session) => session.notes.length <= NOTES_LIMIT),
+  );
+  assert.match(campaign.sessions[0]!.notes, /Continued in part 2\./);
+  assert.match(campaign.sessions[0]!.notes, /In this chapter/);
+  assert.doesNotMatch(campaign.sessions[1]!.notes, /In this chapter/);
 });
 
 test("the API lists adventures and creates a campaign the caller owns", async () => {
@@ -288,9 +309,8 @@ test("the API lists adventures and creates a campaign the caller owns", async ()
     ]);
     const story = (await (
       await call("GET", `campaigns/${campaign.id}/story`)
-    ).json()) as { story: { title: string; sessionIds: string[] }[] };
-    assert.equal(story.story.length, 3);
-    assert.ok(story.story.every((beat) => beat.sessionIds.length === 1));
+    ).json()) as { story: unknown[] };
+    assert.equal(story.story.length, 0);
   } finally {
     database.close();
     if (previous === undefined)

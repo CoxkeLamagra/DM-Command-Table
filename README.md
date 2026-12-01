@@ -44,7 +44,7 @@ The [user guide](docs/user-guide.md) describes every screen and workflow in deta
 
 **From adventure** in the sidebar creates a new campaign from a published adventure in the server's local 5etools copy, for example _Lost Mine of Phandelver_ or _Deadmines Dungeon_. You choose what each chapter becomes:
 
-- **Session**: one planned session per chapter. The chapter's sections become Planned story beats in that chapter, linked to the session, with read-aloud text marked.
+- **Session**: one planned session per chapter. The session notes hold the whole chapter, ready to read at the table: a list of its sections, then the text with coloured section headings and marked read-aloud boxes. No story beats are created, so you can add your own.
 - **Campaign notes**: added under a short "Running this adventure" guide. Introductions and overviews go here by default.
 - **Skip**: left out. Credits, appendices and map pages are skipped by default.
 
