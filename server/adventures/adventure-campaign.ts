@@ -1,6 +1,12 @@
 import { PublicApiError } from "../http/errors.ts";
 import type { AdventureFile, AdventureSummary } from "./adventure-source.ts";
-import { escapeHtml, renderEntries, renderInline } from "./adventure-html.ts";
+import {
+  escapeHtml,
+  renderEntries,
+  renderInline,
+  renderWithMaps,
+} from "./adventure-html.ts";
+import { collectMapEntries } from "./adventure-maps.ts";
 import { collectCreatures } from "./adventure-monsters.ts";
 
 /**
@@ -13,6 +19,9 @@ import { collectCreatures } from "./adventure-monsters.ts";
  *   for one note is split over "(part 2)" sessions. No story beats are made.
  * - Chapters chosen as "notes" (by default introductions and overviews) are
  *   added to the campaign notes, after a short "Running this adventure" guide.
+ * - Maps stored for the campaign (see adventure-maps.ts) are shown where the
+ *   chapter shows them, and the campaign notes end with every map and the
+ *   session it belongs to. Without stored maps a short note marks each one.
  * - "skip" chapters (by default credits and appendices) are left out.
  *
  * The result is a one-time copy with no link back to 5etools.
@@ -28,6 +37,8 @@ export type AdventureChapterPreview = {
   sections: string[];
   /** Creatures the chapter refers to, as "name|SOURCE" keys. */
   creatures: string[];
+  /** Local paths of the maps the chapter shows (DM and player versions). */
+  maps: string[];
 };
 
 export type AdventurePreview = {
@@ -102,6 +113,7 @@ export function previewAdventure(file: AdventureFile): AdventurePreview {
         creatures: collectCreatures(entry).map(
           (creature) => `${creature.name}|${creature.source}`,
         ),
+        maps: collectMapEntries(entry).map((map) => map.path),
       };
     }),
   };
@@ -164,6 +176,40 @@ export function buildAdventureCampaign(
   file: AdventureFile,
   choices: ChapterChoice[] = [],
   name?: string,
+  maps: ReadonlyMap<string, string> = new Map(),
+) {
+  return renderWithMaps(maps, () => buildCampaign(file, choices, name, maps));
+}
+
+/** The campaign notes' closing list of every stored DM map, by session. */
+function mapOverview(
+  chapters: { name: string; role: ChapterRole; entry: unknown }[],
+  maps: ReadonlyMap<string, string>,
+): string {
+  const rows = chapters
+    .filter((chapter) => chapter.role !== "skip")
+    .flatMap((chapter) =>
+      collectMapEntries(chapter.entry)
+        .filter((map) => !map.player && maps.has(map.path))
+        .map((map) => {
+          const title = escapeHtml(plain(map.title) || "Map");
+          const where =
+            chapter.role === "session"
+              ? `session &ldquo;${escapeHtml(chapter.name)}&rdquo;`
+              : "these notes";
+          return `<p><strong>${title}</strong> <em>(${where})</em></p><p><img src="${maps.get(map.path)}" alt="${title.replace(/"/g, "&quot;")}"></p>`;
+        }),
+    );
+  return rows.length
+    ? `<p><br></p><p><font color="#f0c674"><strong>Maps</strong></font></p><p>Every map of the included chapters, with the session it belongs to. Player versions are in the session notes, next to the DM map.</p>${rows.join("")}`
+    : "";
+}
+
+function buildCampaign(
+  file: AdventureFile,
+  choices: ChapterChoice[],
+  name: string | undefined,
+  maps: ReadonlyMap<string, string>,
 ) {
   const { summary } = file;
   const preview = previewAdventure(file);
@@ -234,7 +280,7 @@ export function buildAdventureCampaign(
     `<p><strong>${escapeHtml(summary.name)}</strong>${facts.length ? `<br>${facts.join(" · ")}` : ""}</p>` +
     `<p>Each chapter below is a planned session. Open a session to read the chapter in its notes, then add players, dates, encounters and your own story beats as you go.</p>` +
     `<ol>${sessions.map((session) => `<li>${escapeHtml(session.title)}</li>`).join("")}</ol>` +
-    `<p><em>Created from the local 5etools copy (${escapeHtml(summary.id)}). This is a one-time copy: change anything to suit your table. Maps and images are not included.</em></p>`;
+    `<p><em>Created from the local 5etools copy (${escapeHtml(summary.id)}). This is a one-time copy: change anything to suit your table. ${maps.size ? "Maps are in the session notes and listed at the end; other artwork is not included." : "Maps and images are not included."}</em></p>`;
   for (const chapter of chapters.filter((item) => item.role === "notes")) {
     notes += renderEntries(
       [
@@ -254,6 +300,8 @@ export function buildAdventureCampaign(
         `The campaign notes would be too long. Choose Session or Skip for "${clip(chapter.name, 80)}".`,
       );
   }
+  const overview = mapOverview(chapters, maps);
+  if (notes.length + overview.length <= NOTES_LIMIT) notes += overview;
 
   return {
     format: "dm-command-table" as const,

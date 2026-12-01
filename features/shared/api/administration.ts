@@ -62,7 +62,7 @@ export async function getCatalogueUpdates() {
   return requestJson<CatalogueUpdateState>("/api/admin/catalogue-updates");
 }
 
-export async function runCatalogueUpdate(action: "check" | "update") {
+export async function runCatalogueUpdate(action: "check" | "update" | "maps") {
   return requestJson<CatalogueUpdateState>(
     "/api/admin/catalogue-updates",
     json("POST", { action }),

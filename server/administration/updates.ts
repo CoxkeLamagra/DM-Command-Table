@@ -24,13 +24,14 @@ export function catalogueState(state: UpdateState): CatalogueUpdateState {
   return {
     available: state.available,
     supported: Boolean(state.catalogue),
+    mapsSupported: Boolean(state.catalogue?.features?.includes("maps")),
     job: state.catalogue?.job ?? null,
   };
 }
 
 /** Starts a 5etools check or update; an older broker rejects the action. */
 export async function catalogueRequest(
-  action: "status" | "catalogue-check" | "catalogue-update",
+  action: "status" | "catalogue-check" | "catalogue-update" | "catalogue-maps",
   actor?: string,
 ): Promise<CatalogueUpdateState> {
   return catalogueState(await updateRequest(action, actor));

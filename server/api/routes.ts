@@ -41,6 +41,12 @@ export const apiRoutes = createRouteTable([
   route("GET", "adventures/:id", "user", adventures.getAdventure),
   route(
     "POST",
+    "adventures/:id/maps",
+    "user",
+    adventures.storeAdventureMapBatch,
+  ),
+  route(
+    "POST",
     "adventures/:id/campaign",
     "user",
     adventures.createAdventureCampaign,

@@ -57,9 +57,10 @@ function commit(work: string, file: string, content: string) {
 }
 
 async function collect(options: {
-  mode: "check" | "update";
+  mode: "check" | "update" | "maps";
   root: string;
   minimumFreeMb: number;
+  mapsMinimumFreeMb?: number;
 }) {
   const lines: string[] = [];
   const code = await run({
@@ -169,6 +170,88 @@ test("checks and updates shallow data and a separate sparse token checkout", asy
   }
 });
 
+test("adds the adventure maps to a sparse image checkout on request", async () => {
+  const directory = mkdtempSync(path.join(tmpdir(), "dmct-5etools-"));
+  try {
+    const data = upstream(directory, "data", {
+      "package.json": JSON.stringify({ version: "2.1.0" }),
+      "data/bestiary/index.json": "{}",
+    });
+    const images = upstream(directory, "img", {
+      "bestiary/tokens/MM/Goblin.webp": "a",
+      "adventure/DDE/map.webp": "m",
+      "items/sword.webp": "b",
+    });
+    const root = path.join(directory, "5etools-src");
+    git(directory, "clone", "-q", "--depth", "1", `file://${data}`, root);
+    const imageClone = path.join(directory, "5etools-img");
+    git(
+      directory,
+      "clone",
+      "-q",
+      "--depth",
+      "1",
+      "--sparse",
+      `file://${images}`,
+      imageClone,
+    );
+    git(imageClone, "sparse-checkout", "set", "bestiary/tokens");
+    symlinkSync(imageClone, path.join(root, "img"));
+
+    let result = await collect({ mode: "check", root, minimumFreeMb: 0 });
+    assert.equal(result.repositories.tokens.maps, false);
+
+    // Not enough disk space: nothing changes.
+    result = await collect({
+      mode: "maps",
+      root,
+      minimumFreeMb: 0,
+      mapsMinimumFreeMb: Number.MAX_SAFE_INTEGER,
+    });
+    assert.equal(result.code, 1);
+    assert.match(result.repositories.tokens.message, /free disk space/);
+    assert.throws(() =>
+      readFileSync(path.join(imageClone, "adventure/DDE/map.webp")),
+    );
+
+    result = await collect({
+      mode: "maps",
+      root,
+      minimumFreeMb: 0,
+      mapsMinimumFreeMb: 0,
+    });
+    assert.equal(result.code, 0, result.lines.join("\n"));
+    assert.equal(result.repositories.bestiary.status, "current");
+    assert.equal(result.repositories.tokens.status, "updated");
+    assert.equal(result.repositories.tokens.maps, true);
+    assert.equal(
+      readFileSync(path.join(imageClone, "adventure/DDE/map.webp"), "utf8"),
+      "m",
+    );
+    // Only the maps were added, and updates keep them.
+    assert.throws(() =>
+      readFileSync(path.join(imageClone, "items/sword.webp")),
+    );
+    commit(images, "adventure/DDE/map.webp", "n");
+    result = await collect({ mode: "update", root, minimumFreeMb: 0 });
+    assert.equal(result.repositories.tokens.status, "updated");
+    assert.equal(result.repositories.tokens.maps, true);
+    assert.equal(
+      readFileSync(path.join(imageClone, "adventure/DDE/map.webp"), "utf8"),
+      "n",
+    );
+    result = await collect({
+      mode: "maps",
+      root,
+      minimumFreeMb: 0,
+      mapsMinimumFreeMb: 0,
+    });
+    assert.equal(result.repositories.tokens.status, "current");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("reports plain token files, local changes and low disk space without changing anything", async () => {
   const directory = mkdtempSync(path.join(tmpdir(), "dmct-5etools-"));
   try {
@@ -232,6 +315,7 @@ test("broker runs fixed 5etools jobs, validates their results and rejects other 
   try {
     assert.deepEqual(broker.handle({ action: "status" }).catalogue, {
       job: null,
+      features: ["maps"],
     });
     assert.throws(() => broker.handle({ action: "catalogue-check" }));
     assert.throws(() =>
@@ -261,6 +345,16 @@ test("broker runs fixed 5etools jobs, validates their results and rejects other 
         .status,
       "succeeded",
     );
+    // Adding the maps is its own fixed job.
+    job = broker.handle({ action: "catalogue-maps", actor: "admin" }).catalogue
+      .job;
+    assert.deepEqual(modes, ["check", "maps"]);
+    assert.equal(job?.mode, "maps");
+    for (let i = 0; i < 100 && job?.status === "running"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      job = broker.handle({ action: "status" }).catalogue.job;
+    }
+    assert.equal(job?.status, "succeeded");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

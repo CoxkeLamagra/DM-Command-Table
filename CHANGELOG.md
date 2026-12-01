@@ -2,6 +2,12 @@
 
 The supported DM Command Table release history starts at v11.
 
+## Unreleased
+
+- **From adventure** can include the adventure's maps. With **Include the adventure's maps in the notes** (on by default when the server has them), each map and its player version appear in the session notes where the chapter shows them, and the campaign notes end with a **Maps** list of every DM map and its session. Maps are copied into your images, shrunk to at most 2560 pixels, and stored once per account, so campaign exports keep them and importing the adventure again reuses them. Curse of Strahd's 81 maps take about 76 MiB of your image storage (default quota 100 MB); Lost Mine of Phandelver about 17 MiB. Other artwork is still left out. The dialog copies the maps in small batches with progress, so no request runs long.
+- The local 5etools image checkout can hold the adventure maps (the `adventure` folder of 5etools-img: about 2.5 GB to download, about 5 GiB on disk). New installs get them by default; `install-dm-command-table --without-adventure-maps` skips them. Existing servers add them with **Administration → Update application → Download adventure maps**, which needs one `bash /opt/dm-command-table/current/deploy/debian-13/install-gui-updater` run as root after updating, and at least 7 GiB free. Later 5etools updates keep the maps current like the tokens.
+- New route `POST /api/adventures/:id/maps` (up to 6 map paths per request); `POST /api/adventures/:id/campaign` accepts `maps` (path → stored image URL); `GET /api/adventures/:id` lists each chapter's `maps` and reports `mapsAvailable`. The update broker accepts a fixed `catalogue-maps` action. The database schema (version 4) is unchanged.
+
 ## 12.7.0 — 2026-12-01
 
 - **From adventure** has a new option, **Also import the adventure's monsters into the Bestiary**. It adds every creature the included chapters name to the new campaign's Bestiary, from the local 5etools copy, with its token. Monsters are converted exactly as in **Bestiary → Import monsters**, identical stat blocks are shared between campaigns and identical tokens are stored once per account. Creatures that are not in the local copy are listed when the import finishes. Curse of Strahd adds 181 monsters and about 5 MiB of tokens in roughly 9 seconds.

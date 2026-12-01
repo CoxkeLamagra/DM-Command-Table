@@ -13,7 +13,8 @@ export type UpdateState = {
   available: boolean;
   target?: string;
   job: UpdateJob | null;
-  catalogue?: { job: CatalogueJob | null };
+  /** `features` lists optional jobs ("maps" since 12.8). */
+  catalogue?: { job: CatalogueJob | null; features?: string[] };
 };
 
 /** One local 5etools checkout, as the broker's 5etools helper last saw it. */
@@ -28,11 +29,13 @@ export type CatalogueRepository = {
   previous: string | null;
   version: string | null;
   shallow: boolean | null;
+  /** Image checkout only: whether it holds the adventure maps. */
+  maps?: boolean | null;
   message: string | null;
 };
 export type CatalogueJob = {
   id: string;
-  mode: "check" | "update";
+  mode: "check" | "update" | "maps";
   status: "running" | "succeeded" | "failed" | "interrupted";
   actor: string;
   startedAt: number;
@@ -47,5 +50,7 @@ export type CatalogueJob = {
 export type CatalogueUpdateState = {
   available: boolean;
   supported: boolean;
+  /** Whether the installed broker can add the adventure maps. */
+  mapsSupported: boolean;
   job: CatalogueJob | null;
 };

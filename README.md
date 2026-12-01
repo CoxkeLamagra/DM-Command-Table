@@ -48,6 +48,8 @@ The [user guide](docs/user-guide.md) describes every screen and workflow in deta
 - **Campaign notes**: added under a short "Running this adventure" guide. Introductions and overviews go here by default.
 - **Skip**: left out. Credits, appendices and map pages are skipped by default.
 
+**Include the adventure's maps in the notes** puts each map, and its player version, in the session notes where the chapter shows it, and lists every map with its session at the end of the campaign notes. Maps are copied into your images at up to 2560 pixels and count towards your image storage (Curse of Strahd about 76 MiB). The server needs the adventure maps in its 5etools copy: new installs download them, existing servers add them from Administration.
+
 Tick **Also import the adventure's monsters into the Bestiary** to add every creature the included chapters name, with tokens, as if you had imported each one with **Import monsters**. Tokens count towards your screenshot storage; Curse of Strahd's 181 monsters take about 5 MiB.
 
 The result is an ordinary campaign that no longer depends on 5etools, so you can rename, split or rewrite anything. Maps and images are not imported. Only the local copy is used; servers installed with `--without-5etools` cannot use this feature.

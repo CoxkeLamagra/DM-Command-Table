@@ -23,7 +23,11 @@ export type AdventurePreview = {
     sections: string[];
     /** Creatures the chapter refers to, as "name|SOURCE" keys. */
     creatures: string[];
+    /** Local paths of the maps the chapter shows. */
+    maps: string[];
   }[];
+  /** Whether the local copy holds this adventure's map images. */
+  mapsAvailable: boolean;
 };
 
 /** Adventures in the server's local 5etools copy. */
@@ -44,15 +48,40 @@ export type AdventureMonsterResult = {
   withoutToken: number;
 };
 
+export type AdventureMapBatch = {
+  /** Local map path → stored image URL. */
+  images: Record<string, string>;
+  stored: number;
+  missing: number;
+  failed: number;
+  error: string | null;
+};
+
+/** Maps per storage request (the server accepts at most this many). */
+export const ADVENTURE_MAP_BATCH = 6;
+
+/** Copies a batch of an adventure's maps into the caller's images. */
+export async function storeAdventureMaps(
+  id: string,
+  paths: string[],
+): Promise<AdventureMapBatch> {
+  return requestJson(`/api/adventures/${encodeURIComponent(id)}/maps`, {
+    ...json("POST", { paths }),
+    signal: AbortSignal.timeout(120_000),
+  });
+}
+
 /**
  * Creates a new campaign from an adventure: one session per "session" chapter,
- * and with `monsters` the referenced creatures in its Bestiary.
+ * with the stored `maps` in the notes, and with `monsters` the referenced
+ * creatures in its Bestiary.
  */
 export async function createAdventureCampaign(
   id: string,
   input: {
     name: string;
     monsters: boolean;
+    maps: Record<string, string>;
     chapters: { index: number; role: AdventureChapterRole }[];
   },
 ): Promise<{ campaign: Campaign; monsters: AdventureMonsterResult | null }> {

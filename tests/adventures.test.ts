@@ -22,7 +22,12 @@ import {
 } from "../server/adventures/adventure-html.ts";
 import { validatePortableCampaign } from "../server/campaigns/campaign-portable.ts";
 import { collectCreatures } from "../server/adventures/adventure-monsters.ts";
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  collectMapEntries,
+  MAP_DIMENSION,
+} from "../server/adventures/adventure-maps.ts";
+import sharp from "sharp";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { sanitizeRichText } from "../server/security/sanitize-rich-text.ts";
 
 const fixture = path.resolve("tests/fixtures/5etools-src");
@@ -275,6 +280,68 @@ test("the preview lists the creatures each chapter refers to", async () => {
   ]);
 });
 
+test("maps are collected per chapter and shown in session and campaign notes", async () => {
+  resetLocalAdventures();
+  const file = (await readLocalAdventure("TST", fixture))!;
+  const preview = previewAdventure(file);
+  assert.deepEqual(preview.chapters[1]!.maps, [
+    "adventure/TST/cave.webp",
+    "adventure/TST/cave-player.webp",
+  ]);
+  // Artwork without a map type is not a map.
+  assert.deepEqual(preview.chapters[2]!.maps, ["adventure/TST/village.webp"]);
+  assert.deepEqual(
+    collectMapEntries(file.data[1]).map((map) => [map.title, map.player]),
+    [
+      ["Cave Map", false],
+      ["Player Version", true],
+    ],
+  );
+
+  const maps = new Map([
+    [
+      "adventure/TST/cave.webp",
+      "/api/screenshots/00000000-0000-4000-8000-00000000000a",
+    ],
+    [
+      "adventure/TST/cave-player.webp",
+      "/api/screenshots/00000000-0000-4000-8000-00000000000b",
+    ],
+  ]);
+  const campaign = validatePortableCampaign(
+    buildAdventureCampaign(file, [], undefined, maps),
+  );
+  const cave = sanitizeRichText(campaign.sessions[0]!.notes);
+  assert.match(
+    cave,
+    /<strong>Cave Map<\/strong><\/font><\/p><p><img src="\/api\/screenshots\/00000000-0000-4000-8000-00000000000a" alt="Cave Map" \/?>/,
+  );
+  assert.match(cave, /<strong>Cave Map \(player version\)<\/strong>/);
+  assert.match(cave, /00000000000b/);
+  assert.doesNotMatch(cave, /not included/);
+  // A map that was not stored, and artwork, keep their note.
+  const village = campaign.sessions[1]!.notes;
+  assert.match(village, /\(Map: Village Map, not included\)/);
+  assert.match(village, /\(Image: Village Elder, not included\)/);
+  // The campaign notes end with every DM map and its session.
+  const notes = sanitizeRichText(campaign.campaign.notes);
+  assert.match(notes, /<strong>Maps<\/strong>/);
+  assert.match(
+    notes,
+    /<strong>Cave Map<\/strong> <em>\(session “The Cave”\)<\/em><\/p><p><img src="\/api\/screenshots\/00000000-0000-4000-8000-00000000000a"/,
+  );
+  assert.doesNotMatch(notes, /00000000000b/);
+  assert.match(notes, /Maps are in the session notes/);
+
+  // Without stored maps nothing changes.
+  const plainCampaign = buildAdventureCampaign(file);
+  assert.match(
+    plainCampaign.sessions[0]!.notes,
+    /\(Map: Cave Map, not included\)/,
+  );
+  assert.doesNotMatch(plainCampaign.campaign.notes, /<strong>Maps<\/strong>/);
+});
+
 test("the API lists adventures and creates a campaign the caller owns", async () => {
   resetLocalAdventures();
   const previous = process.env.DM_COMMAND_TABLE_5ETOOLS_PATH;
@@ -313,6 +380,10 @@ test("the API lists adventures and creates a campaign the caller owns", async ()
     );
     const preview = await call("GET", "adventures/tst");
     assert.equal(preview.status, 200);
+    assert.equal(
+      ((await preview.json()) as { mapsAvailable: boolean }).mapsAvailable,
+      true,
+    );
     assert.equal((await call("GET", "adventures/MIA")).status, 404);
     assert.equal(
       (await call("POST", "adventures/TST/campaign", { chapters: "x" })).status,
@@ -381,6 +452,106 @@ test("the API lists adventures and creates a campaign the caller owns", async ()
     assert.equal(byName["Offline drake"]!.hitPoints, 42);
     assert.match(byName["Offline drake"]!.token, /\/api\/screenshots\//);
     assert.equal(byName["Offline wyrmling"]!.token, "");
+
+    // With maps: stored once each in batches, shrunk, and shown in the notes.
+    const before = readdirSync(uploads).length;
+    assert.equal(
+      (
+        await call("POST", "adventures/TST/maps", {
+          paths: Array.from({ length: 7 }, (_, n) => `x${n}.webp`),
+        })
+      ).status,
+      400,
+    );
+    const batch = await call("POST", "adventures/TST/maps", {
+      paths: [
+        "adventure/TST/cave.webp",
+        "adventure/TST/cave-player.webp",
+        "adventure/TST/village.webp",
+        "../../etc/passwd.webp",
+      ],
+    });
+    assert.equal(batch.status, 200);
+    const storedMaps = (await batch.json()) as {
+      images: Record<string, string>;
+      stored: number;
+      missing: number;
+      failed: number;
+      error: string | null;
+    };
+    assert.deepEqual(
+      { ...storedMaps, images: Object.keys(storedMaps.images) },
+      {
+        images: ["adventure/TST/cave.webp", "adventure/TST/cave-player.webp"],
+        stored: 2,
+        // The village map is not in the local copy; the last is no map of this adventure.
+        missing: 2,
+        failed: 0,
+        error: null,
+      },
+    );
+    const stored = readdirSync(uploads).filter((name) =>
+      name.endsWith(".webp"),
+    );
+    assert.equal(readdirSync(uploads).length - before, 2);
+    const largest = Math.max(
+      ...(await Promise.all(
+        stored.map(async (name) => {
+          const { width = 0, height = 0 } = await sharp(
+            readFileSync(path.join(uploads, name)),
+          ).metadata();
+          return Math.max(width, height);
+        }),
+      )),
+    );
+    assert.equal(largest, MAP_DIMENSION);
+    const withMaps = await call("POST", "adventures/TST/campaign", {
+      maps: {
+        ...storedMaps.images,
+        "adventure/OTHER/x.webp": storedMaps.images["adventure/TST/cave.webp"],
+      },
+    });
+    assert.equal(withMaps.status, 201);
+    const mapped = (await withMaps.json()) as { campaign: { id: string } };
+    assert.equal(
+      (
+        await call("POST", "adventures/TST/campaign", {
+          maps: { "adventure/TST/cave.webp": "https://example.com/x.webp" },
+        })
+      ).status,
+      400,
+    );
+    const mappedSessions = (await (
+      await call("GET", `campaigns/${mapped.campaign.id}/sessions`)
+    ).json()) as { sessions: { title: string; notes: string }[] };
+    const caveSession = mappedSessions.sessions.find(
+      (session) => session.title === "The Cave",
+    )!;
+    const images = [
+      ...caveSession.notes.matchAll(/src="(\/api\/screenshots\/[0-9a-f-]+)"/g),
+    ].map((match) => match[1]!);
+    assert.equal(images.length, 2);
+    // The campaign references the stored maps, so members can open them.
+    const referenced = database
+      .prepare(
+        "SELECT DISTINCT screenshot_id AS id FROM screenshot_references WHERE campaign_id=?",
+      )
+      .all(mapped.campaign.id) as { id: string }[];
+    assert.deepEqual(
+      referenced.map((row) => `/api/screenshots/${row.id}`).sort(),
+      [...new Set(images)].sort(),
+    );
+    // Copying the maps again reuses the stored images.
+    const again = await call("POST", "adventures/TST/maps", {
+      paths: ["adventure/TST/cave.webp"],
+    });
+    assert.equal(
+      ((await again.json()) as { images: Record<string, string> }).images[
+        "adventure/TST/cave.webp"
+      ],
+      storedMaps.images["adventure/TST/cave.webp"],
+    );
+    assert.equal(readdirSync(uploads).length - before, 2);
   } finally {
     database.close();
     if (previous === undefined)

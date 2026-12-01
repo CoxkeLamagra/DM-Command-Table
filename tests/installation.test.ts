@@ -173,7 +173,13 @@ function installFixture(mode: string) {
     });
   return {
     root,
-    result: run(mode === "without-5etools" ? ["--without-5etools"] : []),
+    result: run(
+      mode === "without-5etools"
+        ? ["--without-5etools"]
+        : mode === "without-maps"
+          ? ["--without-adventure-maps"]
+          : [],
+    ),
     run,
   };
 }
@@ -211,7 +217,7 @@ test("fresh installer provisions services and returns a protected token that reg
     assert.match(commands, /pnpm verify[\s\S]*pnpm test:browser/);
     assert.match(
       commands,
-      /git clone --depth 1 https:\/\/github.com\/5etools-mirror-3\/5etools-src.git [^\n]*\/opt\/5etools-src.partial\n[\s\S]*git clone --depth 1 --filter=blob:none --sparse https:\/\/github.com\/5etools-mirror-3\/5etools-img.git [^\n]*\/opt\/5etools-img.partial\ngit -C [^\n]*\/opt\/5etools-img.partial sparse-checkout set bestiary\/tokens\n[\s\S]*pnpm install/,
+      /git clone --depth 1 https:\/\/github.com\/5etools-mirror-3\/5etools-src.git [^\n]*\/opt\/5etools-src.partial\n[\s\S]*git clone --depth 1 --filter=blob:none --sparse https:\/\/github.com\/5etools-mirror-3\/5etools-img.git [^\n]*\/opt\/5etools-img.partial\ngit -C [^\n]*\/opt\/5etools-img.partial sparse-checkout set bestiary\/tokens adventure\n[\s\S]*pnpm install/,
     );
     assert.equal(
       realpathSync(f.root + "/opt/5etools-src/img"),
@@ -223,7 +229,7 @@ test("fresh installer provisions services and returns a protected token that reg
     );
     assert.match(
       f.result.stdout,
-      /Import monsters searches the local 5etools copy/,
+      /Import monsters and From adventure use the local 5etools copy/,
     );
     assert.match(
       commands,
@@ -301,6 +307,19 @@ for (const mode of ["existing", "build-failure", "health-failure"]) {
     }
   });
 }
+
+test("installer can leave out the adventure maps", () => {
+  const f = installFixture("without-maps");
+  try {
+    assert.equal(f.result.status, 0, f.result.stderr);
+    assert.match(
+      readFileSync(f.root + "/commands", "utf8"),
+      /sparse-checkout set bestiary\/tokens\n/,
+    );
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
 
 test("installer keeps an existing 5etools copy and can skip it entirely", () => {
   const kept = installFixture("existing-5etools");

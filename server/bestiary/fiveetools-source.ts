@@ -279,6 +279,7 @@ export async function findLocalMonster(
 export async function readLocalCatalogueImage(
   relativePath: string,
   root = fiveEToolsRoot(),
+  maximumBytes = TOKEN_LIMIT,
 ): Promise<{ bytes: Buffer; type: string } | null> {
   if (
     !relativePath ||
@@ -299,7 +300,7 @@ export async function readLocalCatalogueImage(
       path.join(/* turbopackIgnore: true */ images, relativePath),
     );
     if (!file.startsWith(images + path.sep)) return null;
-    return { bytes: await readBounded(file, TOKEN_LIMIT), type };
+    return { bytes: await readBounded(file, maximumBytes), type };
   } catch {
     return null;
   }

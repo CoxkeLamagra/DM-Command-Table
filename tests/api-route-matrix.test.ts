@@ -203,6 +203,7 @@ const paths = [
   "adventures",
   "adventures/TST",
   "adventures/TST/campaign",
+  "adventures/TST/maps",
   "adventures/TST/extra/x",
   "bestiary-catalogue",
   "bestiary-catalogue/search",
