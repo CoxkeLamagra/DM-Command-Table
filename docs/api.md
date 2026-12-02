@@ -37,6 +37,10 @@ Adventure routes read `data/adventures.json` and `data/adventure/adventure-<id>.
 
 Owners control sharing, ownership transfer and campaign deletion. Editors can change campaign content; viewers can read. Templates and administration support are not additional cloud services.
 
+## Live campaign updates
+
+`GET /api/events?campaign=<id>` opens a [Server-Sent Events](https://html.spec.whatwg.org/multipage/server-sent-events.html) stream for one campaign. It requires a signed-in account (401) with read access to the campaign (403); an id that is not a UUID returns 400. A missing campaign returns 404, and more than 12 open streams for one account or 1,000 on the server return 429. The stream starts with `retry: 5000` and an `event: revision` whose data is `{"revision":n}`, the campaign's current revision; it sends another `revision` event each time that revision changes and a `: ping` comment every 20 seconds. Only the revision number is sent; clients fetch the data through the normal endpoints. The server re-checks the session and campaign access before each revision event and with each ping, and ends the stream with `event: revoked` when either is gone. Responses carry `Cache-Control: no-cache, no-store, no-transform` and `X-Accel-Buffering: no` so proxies pass events through unbuffered.
+
 ## Combat
 
 | Method   | Route                    | Purpose                                                                      |

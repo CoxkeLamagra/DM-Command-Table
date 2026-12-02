@@ -10,7 +10,7 @@
 - Copy a campaign as a reusable template that keeps campaign content, Bestiary records, Stories, Sessions, prepared encounters, and Story–Session links while excluding players and resetting progress.
 - Share campaigns with another registered DM Command Table user by username.
 - Assign **Editor** access for collaboration or **Viewer** access for read-only use.
-- Detect same-browser changes immediately and poll revisions for changes from other devices.
+- See changes from other devices and browsers right away: when someone else saves, the **Campaign updates available** bar appears within a second or two, and **Reload latest** shows the change. If the live connection drops (for example while the server restarts), the page checks every 8 seconds until it reconnects.
 - Manage the campaign name and general campaign notes from a dedicated **Campaign** screen.
 - Use **Campaign actions** for access management, copying/templates, imports, exports, archiving and deletion. **Save** remains directly available.
 - Continue an active session or prepare the earliest planned session directly from Campaign. Undated sessions follow dated sessions.

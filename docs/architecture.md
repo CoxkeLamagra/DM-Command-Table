@@ -30,6 +30,12 @@ WAL, foreign keys and bounded busy timeouts are enabled. A connection-scoped LRU
 
 `server/support/resource-persistence.ts` shares search indexing, revision-conflict errors, campaign revision/audit updates and timestamps for content, encounter and Bestiary repositories. Search entries live in the FTS5 `search_index` table, whose campaign/type/record columns are unindexed; `search_index_rows` (migration 4) maps each record to its FTS rowid so `server/support/search-index.ts` replaces or removes one entry without scanning the whole index. Screenshot references change in the same transactions as content. Rich text is sanitized on writes, rendering and paste. Media access checks authorization even for conditional reads.
 
+## Live campaign updates
+
+`server/realtime/campaign-events.ts` holds one process-wide hub (kept on `globalThis` because Next.js may bundle the module into several route chunks). `runTransaction` calls the listeners in `db/commit-hooks.ts` after each top-level `COMMIT`; the hub coalesces those calls with `setImmediate`, reads the revision of each watched campaign with one indexed query and pushes changed revisions to subscribers. Rolled-back writes never reach it. A 10-second check catches writes made outside `runTransaction`, and a 20-second heartbeat keeps proxies from closing idle streams and re-checks the session token and campaign role of every subscriber, so sign-out, session expiry and removed membership end the stream; access is also re-checked before each revision is sent. `server/realtime/event-stream.ts` turns a subscription into the SSE response for `app/api/events/route.ts`. One instance owns one data directory, so an in-process hub is enough.
+
+In the browser, `features/workspace/live-updates.ts` keeps one `EventSource` for the open campaign and reconnects with capped, jittered backoff (2 s to 60 s). `use-sync.ts` polls every 8 seconds only while that stream is down, closes it in hidden tabs (browsers allow six HTTP/1.1 connections per server across all tabs) and shows the update bar only once no save from this tab is still answering (`pendingMutationCount()` in the transport), so a tab's own saves are not reported as someone else's.
+
 ## Combat and preparation
 
 Combat snapshots capture source stat blocks; runtime tracks HP, temporary HP, concentration, death saves, resources and condition timing/save prompts separately from reusable definitions. Live spending never changes Bestiary/prepared records. Saves, commands, Undo, scoped draft recovery and portable packages retain runtime state.

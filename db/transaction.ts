@@ -3,6 +3,7 @@ import {
   assertDatabaseGrowth,
 } from "../server/security/storage-budget.ts";
 import type { DatabaseSync } from "node:sqlite";
+import { notifyCommit } from "./commit-hooks.ts";
 
 const activeTransactions = new WeakSet<DatabaseSync>();
 
@@ -19,6 +20,7 @@ export function runTransaction<T>(
     const result = operation();
     if (!nested) assertDatabaseGrowth(database, beforeUsed);
     database.exec(nested ? `RELEASE SAVEPOINT ${savepoint}` : "COMMIT");
+    if (!nested) notifyCommit(database);
     return result;
   } catch (error) {
     if (nested) {

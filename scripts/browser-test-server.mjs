@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -236,6 +237,29 @@ database
 createCampaignRepository(database).create(richTextUser, {
   name: "Rich text campaign",
 });
+const liveUser = crypto.randomUUID();
+database
+  .prepare(
+    "INSERT INTO users(id,display_name,username,password_hash,is_admin,created_at,updated_at) VALUES(?,'Live tester','browser-live',?,0,?,?)",
+  )
+  .run(liveUser, await hashPassword("browser-test-pass"), now, now);
+createCampaignRepository(database).create(liveUser, {
+  name: "Live updates campaign",
+});
+// A ready-made session, so the live update spec needs no sign-in and leaves
+// the shared sign-in rate limit to the specs that test signing in.
+database
+  .prepare(
+    "INSERT INTO local_sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)",
+  )
+  .run(
+    createHash("sha256")
+      .update("browser-live-session-token-0000000000000000")
+      .digest("hex"),
+    liveUser,
+    now + 24 * 60 * 60 * 1000,
+    now,
+  );
 database.close();
 const child = spawn(process.execPath, [".next/standalone/server.js"], {
   stdio: "inherit",
