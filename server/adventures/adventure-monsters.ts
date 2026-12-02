@@ -1,8 +1,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { attachMonsterToken } from "../../domain/monster-stat-block.ts";
-import { convertCatalogueMonster } from "../../features/bestiary/fiveetools.ts";
-import { parseCatalogueEntries } from "../../features/bestiary/local-catalogue.ts";
-import { catalogueTokenUrl } from "../../features/bestiary/monster-token.ts";
+import { convertCatalogueMonster } from "../../domain/fiveetools.ts";
+import { parseCatalogueEntries } from "../../domain/fiveetools-catalogue.ts";
+import { catalogueTokenUrl } from "../../domain/catalogue-url.ts";
 import { createBestiaryRepository } from "../bestiary/bestiary-repository.ts";
 import {
   findLocalMonster,

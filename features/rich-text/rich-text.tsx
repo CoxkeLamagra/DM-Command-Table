@@ -22,7 +22,7 @@ import {
   RemoveFormatting,
   Underline,
 } from "lucide-react";
-import { isSafeColor, RICH_TEXT_TAGS } from "./policy";
+import { isSafeColor, RICH_TEXT_TAGS } from "@/domain/rich-text-policy";
 
 const ALLOWED_TAGS = new Set(RICH_TEXT_TAGS.map((tag) => tag.toUpperCase()));
 

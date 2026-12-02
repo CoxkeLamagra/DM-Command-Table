@@ -16,7 +16,7 @@ import {
   resetLocalCatalogue,
   searchLocalCatalogue,
 } from "../server/bestiary/fiveetools-source.ts";
-import { parseCatalogueEntries } from "../features/bestiary/local-catalogue.ts";
+import { parseCatalogueEntries } from "../domain/fiveetools-catalogue.ts";
 
 const fixture = path.resolve("tests/fixtures/5etools-src");
 

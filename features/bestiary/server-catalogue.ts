@@ -1,5 +1,5 @@
-import type { FiveEToolsMonster } from "./fiveetools.ts";
-import { parseCatalogueEntries } from "./local-catalogue.ts";
+import type { FiveEToolsMonster } from "../../domain/fiveetools.ts";
+import { parseCatalogueEntries } from "../../domain/fiveetools-catalogue.ts";
 
 export type ServerCatalogueStatus = { available: boolean; monsters: number };
 

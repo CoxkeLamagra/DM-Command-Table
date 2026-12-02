@@ -1,42 +1,12 @@
-import type { FiveEToolsMonster } from "./fiveetools";
-
-import {
-  BESTIARY_BASE as BASE,
-  catalogueUrl,
-  fetchCatalogue,
-  readCatalogueBody,
-} from "./catalogue-download.ts";
+import type { FiveEToolsMonster } from "../../domain/fiveetools.ts";
+import { catalogueTokenUrl, catalogueUrl } from "../../domain/catalogue-url.ts";
+import { fetchCatalogue, readCatalogueBody } from "./catalogue-download.ts";
 type CachedToken = { promise: Promise<Blob | null>; size: number };
 const cache = new Map<string, CachedToken>();
 let cachedBytes = 0;
 function evict(url: string) {
   cachedBytes -= cache.get(url)?.size ?? 0;
   cache.delete(url);
-}
-export function catalogueTokenUrl(
-  monster: FiveEToolsMonster,
-): string | undefined {
-  if (monster.tokenUrl || monster.tokenHref) {
-    const href =
-      monster.tokenUrl ??
-      monster.tokenHref?.url ??
-      (monster.tokenHref?.path ? `/img/${monster.tokenHref.path}` : undefined);
-    if (!href) return;
-    try {
-      const url = catalogueUrl(href);
-      if (new URL(url).pathname.startsWith("/img/")) return url;
-    } catch {
-      /* Invalid catalogue metadata has no image. */
-    }
-    return;
-  }
-  if (!monster.hasToken && !monster.token) return;
-  const source = monster.token?.source ?? monster.source;
-  const name = (monster.token?.name ?? monster.name)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/"/g, "");
-  return `${BASE}/img/bestiary/tokens/${encodeURIComponent(source)}/${encodeURIComponent(name)}.webp`;
 }
 const LOCAL_IMAGE = "/api/bestiary-catalogue/image?path=";
 /**

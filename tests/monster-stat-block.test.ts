@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseCatalogue } from "../features/bestiary/local-catalogue.ts";
+import { parseCatalogue } from "../domain/fiveetools-catalogue.ts";
 import {
   convertCatalogueMonster,
   cleanCatalogueText,
-} from "../features/bestiary/fiveetools.ts";
+} from "../domain/fiveetools.ts";
 import {
   abilityScores,
   abilitySections,
@@ -131,8 +131,7 @@ test("monster tokens survive rich text sanitization and snapshot capture", async
 });
 
 test("catalogue tokens support explicit references and reject external image hosts", async () => {
-  const { catalogueTokenUrl } =
-    await import("../features/bestiary/monster-token.ts");
+  const { catalogueTokenUrl } = await import("../domain/catalogue-url.ts");
   assert.equal(
     catalogueTokenUrl({ name: "Goblin", source: "MM", hasToken: true }),
     "https://dnd5e.lamagra.link/img/bestiary/tokens/MM/Goblin.webp",

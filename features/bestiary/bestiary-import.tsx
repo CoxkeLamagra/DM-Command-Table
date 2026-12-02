@@ -3,11 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { attachMonsterToken } from "@/domain/monster-stat-block";
 import { uploadScreenshot } from "@/features/shared/api/media";
-import {
-  catalogueTokenUrl,
-  downloadMonsterToken,
-  localCatalogueTokenUrl,
-} from "./monster-token";
+import { catalogueTokenUrl } from "@/domain/catalogue-url";
+import { downloadMonsterToken, localCatalogueTokenUrl } from "./monster-token";
 import { MonsterStatBlock } from "./monster-stat-block";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -24,8 +21,8 @@ import {
   convertCatalogueMonster,
   getMonsterSummary,
   type FiveEToolsMonster,
-} from "@/features/bestiary/fiveetools";
-import { catalogueIdentity } from "./local-catalogue";
+} from "@/domain/fiveetools";
+import { catalogueIdentity } from "@/domain/fiveetools-catalogue";
 import {
   loadServerCatalogueStatus,
   searchServerCatalogue,

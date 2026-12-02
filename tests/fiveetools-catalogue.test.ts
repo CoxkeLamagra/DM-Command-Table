@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseCatalogue } from "../features/bestiary/local-catalogue.ts";
+import { parseCatalogue } from "../domain/fiveetools-catalogue.ts";
 import { catalogueTerm, matchCatalogue } from "../domain/catalogue-search.ts";
-import { convertCatalogueMonster } from "../features/bestiary/fiveetools.ts";
+import { convertCatalogueMonster } from "../domain/fiveetools.ts";
 
 test("local catalogues validate conversion fields, deduplicate by source and search without network access", () => {
   const catalogue = parseCatalogue(
