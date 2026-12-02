@@ -2,6 +2,10 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.10.0 — 2026-12-02
+
+- **Combat keyboard shortcuts**: **N** next turn, **↓**/**↑** (or **J**/**K**) to select combatants, **T** to jump to the current turn, **D**/**H** to type damage or healing and apply it with Enter, **Shift+U** to undo an HP change, **U** to undo the last saved change, **C** for conditions, **A** to add combatants and **Ctrl/⌘+S** to save. Press **?** or the keyboard icon in the turn bar for the list. Single keys are ignored while typing in a field or while a dialog is open; destructive encounter actions have no shortcut. Button tooltips name their key. API routes, schema version 4 and the update helpers are unchanged.
+
 ## 12.9.2 — 2026-12-01
 
 - **Security**: after a 5etools update, the update service no longer follows a symbolic link when it makes the `data`, `bestiary` or `adventure` folder readable for the application. Before, a link in a checkout (committed upstream or made by a non-root owner of the checkout) could make a root-owned folder such as `/etc` readable for everyone. `chmod` now runs as the checkout's owner. The fix is in the update service: run `bash /opt/dm-command-table/current/deploy/debian-13/install-gui-updater` once as root after updating.

@@ -26,7 +26,11 @@ export function CombatantEditor({
   adjustHp,
   undoHp,
   canUndoHp,
+  hpMode,
+  resetHpMode,
 }: {
+  hpMode?: "damage" | "heal";
+  resetHpMode?: () => void;
   combatant?: Combatant;
   editable: boolean;
   update: (part: Partial<Combatant>) => void;
@@ -118,6 +122,8 @@ export function CombatantEditor({
         adjustHp={adjustHp}
         undoHp={undoHp}
         canUndoHp={canUndoHp}
+        hpMode={hpMode}
+        resetHpMode={resetHpMode}
       />
       <ConditionsEditor
         combatant={combatant}

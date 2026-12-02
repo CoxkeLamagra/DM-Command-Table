@@ -16,12 +16,19 @@ export function HitPointControls({
   adjustHp,
   undoHp,
   canUndoHp,
+  hpMode = "damage",
+  resetHpMode,
 }: Props & {
   adjustHp: (amount: number, action: "damage" | "heal") => void;
   undoHp: () => void;
   canUndoHp: boolean;
+  /** What Enter applies in the amount field; set by the D and H shortcuts. */
+  hpMode?: "damage" | "heal";
+  resetHpMode?: () => void;
 }) {
   const [hpAmount, setHpAmount] = useState("1");
+  const amountValid = Number.isFinite(Number(hpAmount)) && Number(hpAmount) > 0;
+  const otherMode = hpMode === "damage" ? "heal" : "damage";
   const hpPercent =
     combatant.maximumHitPoints > 0
       ? Math.max(
@@ -86,10 +93,8 @@ export function HitPointControls({
               size="icon"
               variant="outline"
               aria-label="Damage"
-              title="Apply damage"
-              disabled={
-                !Number.isFinite(Number(hpAmount)) || Number(hpAmount) <= 0
-              }
+              title="Apply damage (D)"
+              disabled={!amountValid}
               onClick={() => adjustHp(Number(hpAmount), "damage")}
             >
               <Minus />
@@ -101,19 +106,32 @@ export function HitPointControls({
                 type="number"
                 min="0"
                 step="any"
-                className="mt-1 block h-9 w-20 text-center tabular-nums"
+                className={`mt-1 block h-9 w-20 text-center tabular-nums ${hpMode === "damage" ? "focus-visible:border-red-400/70 focus-visible:ring-red-400/30" : "focus-visible:border-emerald-400/70 focus-visible:ring-emerald-400/30"}`}
+                title="Enter applies damage (healing after H); Shift+Enter does the opposite"
                 value={hpAmount}
+                data-hp-mode={hpMode}
+                aria-describedby="hp-amount-enter-hint"
                 onChange={(event) => setHpAmount(event.target.value)}
+                onBlur={() => resetHpMode?.()}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter" || event.nativeEvent.isComposing)
+                    return;
+                  event.preventDefault();
+                  if (!amountValid) return;
+                  adjustHp(
+                    Number(hpAmount),
+                    event.shiftKey ? otherMode : hpMode,
+                  );
+                  event.currentTarget.select();
+                }}
               />
             </label>
             <Button
               size="icon"
               variant="outline"
               aria-label="Heal"
-              title="Apply healing"
-              disabled={
-                !Number.isFinite(Number(hpAmount)) || Number(hpAmount) <= 0
-              }
+              title="Apply healing (H)"
+              disabled={!amountValid}
               onClick={() => adjustHp(Number(hpAmount), "heal")}
             >
               <Plus />
@@ -123,12 +141,16 @@ export function HitPointControls({
             size="icon"
             variant="ghost"
             aria-label="Undo HP change"
-            title="Undo HP change"
+            title="Undo HP change (Shift+U)"
             disabled={!canUndoHp}
             onClick={undoHp}
           >
             <Undo2 />
           </Button>
+          <span id="hp-amount-enter-hint" className="sr-only">
+            Enter {hpMode === "damage" ? "damages" : "heals"}, Shift+Enter{" "}
+            {otherMode === "damage" ? "damages" : "heals"}.
+          </span>
         </div>
       )}
     </section>

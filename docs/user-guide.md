@@ -66,6 +66,26 @@ An administrator cannot delete their own account or remove their own administrat
 - Clear the entire encounter to start with an empty combat tracker.
 - View race, class, and level information for linked campaign players.
 
+#### Combat keyboard shortcuts
+
+Press **?** on the Combat screen, or the keyboard icon in the turn bar, to see these shortcuts. Single keys work when you are not typing in a field; press **Esc** to leave a field. They also stand aside while a dialog or menu is open, and holding a key down does not repeat **Next turn**.
+
+| Key                            | Action                                                             |
+| ------------------------------ | ------------------------------------------------------------------ |
+| **N**                          | Next turn                                                          |
+| **↓** / **↑** or **J** / **K** | Select the next or previous combatant                              |
+| **T**                          | Select whoever's turn it is                                        |
+| **D**                          | Go to the HP amount; type a number and press Enter to apply damage |
+| **H**                          | Same as D, but Enter applies healing                               |
+| **Shift+U**                    | Undo the last HP change                                            |
+| **U**                          | Undo the last saved combat change                                  |
+| **C**                          | Go to the condition field of the selected combatant                |
+| **A**                          | Add combatants                                                     |
+| **Ctrl+S** / **⌘S**            | Save, also while typing                                            |
+| **?**                          | Show the shortcuts                                                 |
+
+In the HP amount field, Shift+Enter does the opposite of Enter. Members who can only view a campaign get the selection keys and **?**. Reset rounds, Clear monsters, Clear combat and removing a combatant have no shortcut, so a stray key cannot wipe an encounter.
+
 ### Players / NPCs
 
 Campaign records have an editable Player or NPC type. Prepared encounters can import editable copies of campaign Players and NPCs. Changes to those copies do not modify the roster. Single-use Players and NPCs remain available in Combat and prepared encounters.

@@ -14,7 +14,14 @@ import { SaveStatus } from "@/features/shared/save-status";
 import { useUnsavedChanges } from "@/features/shared/unsaved-changes";
 import { Tabs } from "radix-ui";
 import { DropdownMenu } from "radix-ui";
-import { ChevronDown, ChevronRight, Plus, Save, Undo2 } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Keyboard,
+  Plus,
+  Save,
+  Undo2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,6 +52,11 @@ import type { Combat, Combatant, MonsterSummary, Player } from "@/domain/types";
 import { combatantSummary } from "./combatant-summary";
 import { displayName, selectionAdditions, turnOrder } from "./combat-roster";
 import { CombatantEditor } from "@/features/combat/combatant-editor";
+import {
+  useCombatShortcuts,
+  type CombatShortcutAction,
+} from "./combat-shortcuts";
+import { Kbd, ShortcutHelp } from "./shortcut-help";
 export function CombatScreen({
   campaignId,
   editable,
@@ -97,6 +109,8 @@ export function CombatScreen({
   const [mobileView, setMobileView] = useState("initiative");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [hpMode, setHpMode] = useState<"damage" | "heal">("damage");
   useEffect(() => {
     let live = true;
     void Promise.all([
@@ -308,6 +322,78 @@ export function CombatScreen({
     }
   }
 
+  function focusField(label: string) {
+    setMobileView("details");
+    const focus = () => {
+      const field = document.querySelector<HTMLInputElement>(
+        `input[aria-label="${label}"]:not(:disabled)`,
+      );
+      field?.focus();
+      field?.select();
+      return !!field && document.activeElement === field;
+    };
+    // The field is usually on screen already; on a phone the Details tab
+    // has to render first.
+    if (!focus()) requestAnimationFrame(focus);
+  }
+  function moveSelection(step: number) {
+    if (!ordered.length) return;
+    const index = Math.max(
+      0,
+      ordered.findIndex(({ id }) => id === selected?.id),
+    );
+    const next = ordered[(index + step + ordered.length) % ordered.length];
+    showRow(next.id);
+  }
+  function showRow(id: string) {
+    const rowFocused = !!(document.activeElement as HTMLElement | null)?.dataset
+      ?.combatantRow;
+    setSelectedId(id);
+    requestAnimationFrame(() => {
+      const row = document.querySelector<HTMLElement>(
+        `[data-combatant-row="${CSS.escape(id)}"]`,
+      );
+      row?.scrollIntoView({ block: "nearest" });
+      if (rowFocused) row?.focus();
+    });
+  }
+  function runShortcut(action: CombatShortcutAction) {
+    switch (action) {
+      case "help":
+        setHelpOpen(true);
+        return;
+      case "select-next":
+        return moveSelection(1);
+      case "select-previous":
+        return moveSelection(-1);
+      case "select-active":
+        if (active) showRow(active.id);
+        return;
+    }
+    if (busy || pending.current) return;
+    switch (action) {
+      case "next-turn":
+        return void nextTurn();
+      case "save":
+        return void save();
+      case "undo":
+        return void doUndo();
+      case "undo-hp":
+        return undoHp();
+      case "add":
+        return setPickerOpen(true);
+      case "damage":
+      case "heal":
+        if (!selected) return;
+        setHpMode(action);
+        return focusField("Damage or healing amount");
+      case "condition":
+        if (selected) focusField("Condition name");
+        return;
+    }
+  }
+  useCombatShortcuts({ editable: editable && !!combat, run: runShortcut });
+
   if (!combat)
     return (
       <div className="grid min-h-96 place-items-center text-stone-400">
@@ -335,6 +421,7 @@ export function CombatScreen({
             variant="outline"
             disabled={busy}
             onClick={() => setPickerOpen(true)}
+            title="Add combatants (A)"
           >
             <Plus /> Add combatants
           </Button>
@@ -355,6 +442,16 @@ export function CombatScreen({
             {active ? displayName(active) : "No combatants"}
           </p>
         </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          className="hidden pointer-fine:inline-flex"
+          onClick={() => setHelpOpen(true)}
+        >
+          <Keyboard />
+        </Button>
         {editable && (
           <div className="flex flex-wrap gap-2">
             <label className="flex items-center gap-2 text-xs text-stone-300">
@@ -381,7 +478,12 @@ export function CombatScreen({
                 <option value="include-all">Keep all turns</option>
               </select>
             </label>
-            <Button variant="outline" onClick={doUndo} disabled={busy}>
+            <Button
+              variant="outline"
+              onClick={doUndo}
+              disabled={busy}
+              title="Undo the last saved combat change (U)"
+            >
               <Undo2 /> Undo
             </Button>
             <DropdownMenu.Root>
@@ -418,7 +520,7 @@ export function CombatScreen({
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
             <SaveStatus dirty={dirty} saving={busy} label="Combat" />
-            <Button onClick={save} disabled={busy}>
+            <Button onClick={save} disabled={busy} title="Save (Ctrl/⌘+S)">
               <Save /> Save
             </Button>
             <Button
@@ -427,8 +529,12 @@ export function CombatScreen({
                 busy || !ordered.some((entry) => takesTurn(entry, zeroHpPolicy))
               }
               className="bg-[#d75b42] hover:bg-[#ec6b50]"
+              title="Next turn (N)"
             >
               Next turn <ChevronRight />
+              <span aria-hidden className="hidden pointer-fine:xl:inline">
+                <Kbd>N</Kbd>
+              </span>
             </Button>
           </div>
         )}
@@ -481,6 +587,7 @@ export function CombatScreen({
               return (
                 <button
                   key={item.id}
+                  data-combatant-row={item.id}
                   aria-pressed={isSelected}
                   className={`record-row relative flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${combatantKindBackground(item.kind)} ${isSelected ? "border-sky-300/70 after:absolute after:inset-y-2 after:left-0 after:w-1 after:rounded-r-full after:bg-sky-300 after:content-['']" : "border-white/10 hover:border-white/20"} ${index === combat.turn ? "outline outline-2 -outline-offset-2 outline-amber-300" : ""}`}
                   onClick={() => {
@@ -577,6 +684,8 @@ export function CombatScreen({
               }
               update={patchSelected}
               remove={removeSelected}
+              hpMode={hpMode}
+              resetHpMode={() => setHpMode("damage")}
             />
           </Tabs.Content>
         </div>
@@ -624,6 +733,11 @@ export function CombatScreen({
           </div>
         </DialogContent>
       </Dialog>
+      <ShortcutHelp
+        open={helpOpen}
+        onOpenChange={setHelpOpen}
+        editable={editable}
+      />
       <CombatantPicker
         open={pickerOpen}
         onOpenChange={setPickerOpen}
