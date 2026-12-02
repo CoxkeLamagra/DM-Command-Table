@@ -115,21 +115,14 @@ test("combat keyboard shortcuts drive turns, selection, HP and saving", async ({
   // U undoes the last saved change (the turn).
   await page.keyboard.press("u");
   await expect(currentTurn).toHaveText(first!);
-});
 
-test("shortcuts stand aside while a dialog is open", async ({ page }) => {
-  await page.goto("/");
-  await page.getByLabel("Username", { exact: true }).fill("browser-shortcuts");
-  await page.getByLabel("Password", { exact: true }).fill("browser-test-pass");
-  await page.locator('form button[type="submit"]').click();
-  await page.getByRole("button", { name: "Combat", exact: true }).click();
+  // The keyboard button opens the help; shortcuts stand aside while it is open.
+  // (One sign-in per spec: the browser suite shares one login rate limit.)
   await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
-  const help = page.getByRole("dialog");
   await expect(help.getByText("Add combatants", { exact: true })).toBeVisible();
-  // Shortcuts stand aside while a dialog is open.
   await page.keyboard.press("a");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
   await expect(
     page.getByRole("heading", { name: "Keyboard shortcuts", exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(1);
 });
