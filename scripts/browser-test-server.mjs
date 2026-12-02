@@ -132,6 +132,19 @@ copyCampaign(database, campaign.id, batchUser, "campaign");
 database
   .prepare("DELETE FROM campaign_members WHERE campaign_id = ? AND user_id = ?")
   .run(campaign.id, batchUser);
+const shortcutsUser = crypto.randomUUID();
+database
+  .prepare(
+    "INSERT INTO users(id,display_name,username,password_hash,is_admin,created_at,updated_at) VALUES(?,'Shortcuts tester','browser-shortcuts',?,0,?,?)",
+  )
+  .run(shortcutsUser, await hashPassword("browser-test-pass"), now, now);
+database
+  .prepare("INSERT INTO campaign_members VALUES(?,?,'editor',?,?)")
+  .run(campaign.id, shortcutsUser, now, now);
+copyCampaign(database, campaign.id, shortcutsUser, "campaign");
+database
+  .prepare("DELETE FROM campaign_members WHERE campaign_id=? AND user_id=?")
+  .run(campaign.id, shortcutsUser);
 const runtimeUser = crypto.randomUUID();
 database
   .prepare(
