@@ -1,7 +1,8 @@
-import { readFile, realpath, stat } from "node:fs/promises";
+import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { PublicApiError } from "../http/errors.ts";
+import { readFileWithin } from "../support/bounded-file.ts";
 import { resolveCopy } from "./fiveetools-copy.ts";
 import {
   BESTIARY_FILE_PATTERN,
@@ -64,11 +65,8 @@ export function fiveEToolsRoot(
 
 const identity = catalogueKey;
 
-async function readBounded(file: string, limit: number): Promise<Buffer> {
-  const info = await stat(file);
-  if (!info.isFile() || info.size > limit)
-    throw new Error(`Unreadable catalogue file: ${file}`);
-  return readFile(file);
+function readBounded(file: string, limit: number): Promise<Buffer> {
+  return readFileWithin(file, limit, "catalogue file");
 }
 
 async function readBestiaryFile(

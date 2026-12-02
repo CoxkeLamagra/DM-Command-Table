@@ -14,6 +14,11 @@ export type AuthenticatedRequest = {
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+/** Whether a request only reads: no origin check or write budget applies. */
+export function isReadRequest(request: Request): boolean {
+  return READ_METHODS.has(request.method.toUpperCase());
+}
+
 /**
  * Shared front door for authenticated API route files: rejects cross-site
  * mutations, resolves the signed-in account (401, or 403 for `admin` routes),
@@ -28,7 +33,7 @@ export function withApiUser<Args extends unknown[]>(
   options: { admin?: boolean; rateLimit?: RateLimitName } = {},
 ) {
   return async (request: Request, ...args: Args): Promise<Response> => {
-    if (!READ_METHODS.has(request.method.toUpperCase())) {
+    if (!isReadRequest(request)) {
       const originError = rejectCrossOrigin(request);
       if (originError) return originError;
     }

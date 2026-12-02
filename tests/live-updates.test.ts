@@ -11,7 +11,10 @@ import {
   createCampaignEventHub,
   type CampaignSubscriber,
 } from "../server/realtime/campaign-events.ts";
-import { campaignEventStream } from "../server/realtime/event-stream.ts";
+import {
+  campaignEventStream,
+  MAX_UNREAD_EVENTS,
+} from "../server/realtime/event-stream.ts";
 import {
   createLiveUpdates,
   liveUpdatesUrl,
@@ -377,4 +380,54 @@ test("reconnect delays are capped", () => {
     reconnectDelay(20, 2_000, 60_000, () => 1),
     72_000,
   );
+});
+
+test("a database error during a push check is retried instead of thrown", async () => {
+  const { database, campaign, hub } = fixture();
+  const owner = recorder(campaign.id, "owner");
+  assert.ok(hub.subscribe(owner).ok);
+  database
+    .prepare("UPDATE campaigns SET revision = revision + 1 WHERE id = ?")
+    .run(campaign.id);
+  database.exec("ALTER TABLE local_sessions RENAME TO local_sessions_away");
+  assert.doesNotThrow(() => hub.check(), "timers must never throw");
+  assert.deepEqual(owner.events, []);
+  database.exec("ALTER TABLE local_sessions_away RENAME TO local_sessions");
+  hub.check();
+  assert.deepEqual(owner.events, [`revision:${campaign.revision + 1}`]);
+  hub.close();
+  database.close();
+});
+
+test("streams are refused to other sites and dropped when they stall", async () => {
+  const { database, campaign, hub } = fixture();
+  const open = (headers: Record<string, string> = {}) =>
+    campaignEventStream({
+      request: new Request(
+        `http://localhost/api/events?campaign=${campaign.id}`,
+        { headers },
+      ),
+      database,
+      user: {
+        userId: "viewer",
+        username: "viewer",
+        displayName: "viewer",
+        isAdmin: false,
+      },
+      token: TOKENS.viewer,
+      hub,
+    });
+  assert.equal(open({ "sec-fetch-site": "cross-site" }).status, 403);
+  assert.equal(open({ "sec-fetch-site": "same-site" }).status, 403);
+  assert.equal(open({ origin: "https://evil.example" }).status, 403);
+  assert.equal(hub.size(), 0);
+
+  const response = open({ "sec-fetch-site": "same-origin" });
+  assert.equal(response.status, 200);
+  assert.equal(hub.size(), 1);
+  // Nobody reads the body: after enough unread keep-alives the stream ends.
+  for (let beat = 0; beat < MAX_UNREAD_EVENTS + 2; beat++) hub.heartbeat();
+  assert.equal(hub.size(), 0, "a stalled stream releases its slot");
+  hub.close();
+  database.close();
 });
