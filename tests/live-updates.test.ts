@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import { runTransaction } from "../db/transaction.ts";
 import { createCampaignRepository } from "../server/campaigns/campaign-repository.ts";
 import { createMembershipRepository } from "../server/campaigns/membership-repository.ts";
@@ -21,6 +19,7 @@ import {
   reconnectDelay,
   type EventSourceLike,
 } from "../features/workspace/live-updates.ts";
+import { createTestDatabase, insertUser } from "./helpers/database.ts";
 
 const TOKENS = {
   owner: "o".repeat(43),
@@ -29,20 +28,13 @@ const TOKENS = {
 };
 
 function fixture() {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys = ON");
-  runMigrations(database);
+  const database = createTestDatabase();
   const now = Date.now();
-  const insert = database.prepare(
-    `INSERT INTO users
-      (id, display_name, username, password_hash, is_admin, created_at, updated_at)
-     VALUES (?, ?, ?, 'hash', 0, ?, ?)`,
-  );
   const session = database.prepare(
     "INSERT INTO local_sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)",
   );
   for (const [name, token] of Object.entries(TOKENS)) {
-    insert.run(name, name, name, now, now);
+    insertUser(database, { id: name, displayName: name, createdAt: now });
     session.run(
       createHash("sha256").update(token).digest("hex"),
       name,

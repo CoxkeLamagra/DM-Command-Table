@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { runMigrations } from "../db/migrations.ts";
 import { runMaintenance } from "../scripts/maintenance.mjs";
+import { insertUser } from "./helpers/database.ts";
 
 function fixture() {
   const root = mkdtempSync(path.join(tmpdir(), "dmct-maintenance-"));
@@ -24,8 +25,8 @@ function fixture() {
   mkdirSync(uploads);
   const db = new DatabaseSync(databasePath);
   runMigrations(db);
-  db.exec(`INSERT INTO users(id,display_name,username,password_hash,is_admin,created_at,updated_at) VALUES('owner','Owner','owner','hash',1,1,1);
-  INSERT INTO campaigns(id,owner_id,name,notes,created_at,updated_at) VALUES('campaign','owner','Campaign','',1,1);
+  insertUser(db, { id: "owner", isAdmin: true, createdAt: 1 });
+  db.exec(`INSERT INTO campaigns(id,owner_id,name,notes,created_at,updated_at) VALUES('campaign','owner','Campaign','',1,1);
   INSERT INTO combat_encounters(id,campaign_id,name,round,turn,created_at,updated_at) VALUES('combat','campaign','Combat',1,0,1,1);`);
   const screenshot = (owner: string | null, staging = 0, createdAt = now) => {
     const id = crypto.randomUUID(),

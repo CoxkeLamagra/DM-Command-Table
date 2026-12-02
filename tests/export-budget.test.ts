@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
-import { runMigrations } from "../db/migrations.ts";
 import { createCampaignRepository } from "../server/campaigns/campaign-repository.ts";
 import { createBestiaryRepository } from "../server/bestiary/bestiary-repository.ts";
 import { assertCampaignExportBudget } from "../server/campaigns/export-budget.ts";
@@ -14,6 +13,7 @@ import { exportCampaign } from "../server/campaigns/campaign-portable.ts";
 import { exportCampaignPackage } from "../server/campaigns/campaign-package.ts";
 import { monsterPayload } from "../server/bestiary/monster-definitions.ts";
 import { readScreenshot } from "../server/media/screenshots.ts";
+import { createTestDatabase, insertUser } from "./helpers/database.ts";
 
 const monster = {
   name: "Goblin",
@@ -32,10 +32,8 @@ const monster = {
   favorite: false,
 };
 function fixture(filename = ":memory:") {
-  const db = new DatabaseSync(filename);
-  db.exec("PRAGMA foreign_keys=ON");
-  runMigrations(db);
-  db.exec("INSERT INTO users VALUES('owner','Owner','owner','hash',0,1,1)");
+  const db = createTestDatabase(filename);
+  insertUser(db, { id: "owner", createdAt: 1 });
   const campaign = createCampaignRepository(db).create("owner", {
     name: "Export assessment",
   });

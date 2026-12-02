@@ -1,18 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import {
   authenticateUser,
   registerUser,
   registrationStatus,
   setRegistrationEnabled,
 } from "../server/identity/auth.ts";
+import { createTestDatabase } from "./helpers/database.ts";
 
 function database() {
-  const value = new DatabaseSync(":memory:");
-  value.exec("PRAGMA foreign_keys = ON");
-  runMigrations(value);
+  const value = createTestDatabase();
   return value;
 }
 

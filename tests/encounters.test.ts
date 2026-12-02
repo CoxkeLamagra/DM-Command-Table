@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import { createCampaignRepository } from "../server/campaigns/campaign-repository.ts";
 import { createContentRepository } from "../server/content/content-repository.ts";
 import { createBestiaryRepository } from "../server/bestiary/bestiary-repository.ts";
@@ -9,19 +8,15 @@ import {
   createEncounterRepository,
   type Combatant,
 } from "../server/encounters/encounter-repository.ts";
+import {
+  createTestDatabase,
+  insertUser,
+  addCampaignMember,
+} from "./helpers/database.ts";
 
 function fixture() {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys = ON");
-  runMigrations(database);
-  const now = Date.now();
-  database
-    .prepare(
-      `INSERT INTO users
-      (id, display_name, username, password_hash, is_admin, created_at, updated_at)
-     VALUES ('owner', 'Owner', 'owner', 'hash', 1, ?, ?)`,
-    )
-    .run(now, now);
+  const database = createTestDatabase();
+  insertUser(database, { id: "owner", isAdmin: true });
   const campaign = createCampaignRepository(database).create("owner", {
     name: "Campaign",
   });
@@ -399,16 +394,12 @@ test("prepared ordering is atomic, revision checked and scoped to an editable se
       ],
     );
     assert.equal(reordered[1].notes, "<p>Keep me</p>");
-    database
-      .prepare(
-        "INSERT INTO users VALUES('viewer','Viewer','viewer','unused',0,1,1)",
-      )
-      .run();
-    database
-      .prepare(
-        "INSERT INTO campaign_members VALUES(?, 'viewer', 'viewer', 1, 1)",
-      )
-      .run(campaign.id);
+    insertUser(database, {
+      id: "viewer",
+      passwordHash: "unused",
+      createdAt: 1,
+    });
+    addCampaignMember(database, campaign.id, "viewer", "viewer", 1);
     assert.throws(() =>
       encounters.reorderPrepared(campaign.id, "viewer", session.id, reordered),
     );

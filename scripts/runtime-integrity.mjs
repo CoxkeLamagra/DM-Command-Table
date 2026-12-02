@@ -15,6 +15,8 @@ import { pathToFileURL } from "node:url";
 
 export const RUNTIME_BASELINE = "offline-runtime-baseline";
 const manifestName = "runtime-manifest.json";
+/** @typedef {{ sha256: string } | { link: string }} RuntimeEntry */
+/** @param {string} filename */
 function hash(filename) {
   const digest = createHash("sha256"),
     handle = openSync(filename, "r"),
@@ -28,9 +30,12 @@ function hash(filename) {
     closeSync(handle);
   }
 }
+/** @param {string} directory @returns {Record<string, RuntimeEntry>} */
 function inventory(directory) {
   const root = realpathSync(directory),
+    /** @type {Record<string, RuntimeEntry>} */
     files = {};
+  /** @param {string} folder */
   function visit(folder) {
     for (const entry of readdirSync(folder, { withFileTypes: true }).sort(
       (a, b) => a.name.localeCompare(b.name),
@@ -58,6 +63,7 @@ function inventory(directory) {
   visit(root);
   return files;
 }
+/** @param {string} directory @param {string} version */
 export function writeRuntimeManifest(directory, version) {
   const manifest = {
     format: "dmct-runtime",
@@ -72,6 +78,7 @@ export function writeRuntimeManifest(directory, version) {
     { mode: 0o644 },
   );
 }
+/** @param {string} directory */
 export function verifyRuntime(directory) {
   const manifest = JSON.parse(
     readFileSync(path.join(directory, manifestName), "utf8"),
@@ -105,6 +112,7 @@ export function verifyRuntime(directory) {
 }
 // The manifest detects transfer damage. Trust comes from root approving and
 // staging the artifact, not from checksums supplied alongside executable code.
+/** @param {string} directory */
 export function assertTrustedStaging(directory) {
   let filename = path.resolve(directory);
   while (true) {
@@ -117,6 +125,7 @@ export function assertTrustedStaging(directory) {
     if (filename === path.dirname(filename)) break;
     filename = path.dirname(filename);
   }
+  /** @param {string} folder */
   function visit(folder) {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
       const filename = path.join(folder, entry.name),

@@ -26,6 +26,33 @@ const GIT_TIMEOUT_MS = 85 * 60 * 1000;
 export const MAPS_MINIMUM_FREE_MB = 7168;
 export const MAPS_FOLDER = "adventure";
 
+/** @typedef {{ uid: number, gid: number }} Owner */
+/** @typedef {(cwd: string, args: string[], owner?: Owner) => Promise<string>} GitRunner */
+/** @typedef {(args: string[]) => Promise<string>} RepoGit */
+/**
+ * A Git checkout to check or update.
+ * @typedef {{ id: string, path: string, toplevel: string, status?: undefined, message?: undefined }} Checkout
+ */
+/**
+ * A folder that needs no Git work, with the reason.
+ * @typedef {{ id: string, path: string, status: "missing" | "not-git", message: string, toplevel?: undefined }} Skipped
+ */
+/**
+ * @typedef {{
+ *   id: string,
+ *   path: string,
+ *   status: string,
+ *   branch?: string | null,
+ *   local: string,
+ *   localDate: string,
+ *   shallow: boolean,
+ *   version: string | null,
+ *   maps?: boolean,
+ *   previous?: string,
+ *   remote?: string,
+ * }} RepoResult
+ */
+
 /** The data folder from the application's environment file, or the default. */
 export function configuredRoot(environmentText = "") {
   let value = "";
@@ -44,12 +71,16 @@ export function configuredRoot(environmentText = "") {
   return resolved;
 }
 
+/** @param {string} folder @returns {Owner} */
 function ownerOf(folder) {
   const info = statSync(folder);
   return { uid: info.uid, gid: info.gid };
 }
 
-/** Runs Git in `cwd` as the folder owner, with hooks disabled. */
+/**
+ * Runs Git in `cwd` as the folder owner, with hooks disabled.
+ * @type {GitRunner}
+ */
 function defaultGit(cwd, args, owner) {
   return new Promise((resolve, reject) => {
     execFile(
@@ -89,11 +120,13 @@ function defaultGit(cwd, args, owner) {
   });
 }
 
+/** @param {string} folder */
 function freeMb(folder) {
   const info = statfsSync(folder);
   return Math.floor((Number(info.bavail) * Number(info.bsize)) / 1048576);
 }
 
+/** @param {string} folder */
 function packageVersion(folder) {
   try {
     const file = path.join(folder, "package.json");
@@ -109,8 +142,12 @@ function packageVersion(folder) {
  * Finds the data and token checkouts below `root`.
  * Each entry is either `{ id, path, toplevel }` for a Git checkout or a
  * `{ id, path, status, message }` result that needs no Git work.
+ * @param {string} root
+ * @param {GitRunner} [git]
+ * @returns {Promise<Array<Checkout | Skipped>>}
  */
 export async function locate(root, git = defaultGit) {
+  /** @param {string} folder */
   const toplevel = async (folder) => {
     try {
       return realpathSync(
@@ -120,6 +157,7 @@ export async function locate(root, git = defaultGit) {
       return null;
     }
   };
+  /** @type {Array<Checkout | Skipped>} */
   const results = [];
   if (!existsSync(root)) {
     results.push({
@@ -184,6 +222,9 @@ export async function locate(root, git = defaultGit) {
  * checkouts are mirrors of GitHub, and the usual cause is an earlier Git run
  * that was interrupted (timeout, restart or full disk) while writing files,
  * which leaves some empty or partly written. Logs the first changed paths.
+ * @param {Checkout} repo
+ * @param {RepoGit} run
+ * @param {(message: string) => void} log
  */
 async function restoreChangedFiles(repo, run, log) {
   const changes = await run(["status", "--porcelain", "--untracked-files=no"]);
@@ -204,8 +245,10 @@ async function restoreChangedFiles(repo, run, log) {
     );
 }
 
+/** @param {Checkout} repo @param {GitRunner} git */
 async function upstream(repo, git) {
   const owner = ownerOf(repo.toplevel);
+  /** @type {RepoGit} */
   const run = (args) => git(repo.toplevel, args, owner);
   let branch;
   try {
@@ -227,6 +270,7 @@ async function upstream(repo, git) {
   return { run, branch, remote, ref };
 }
 
+/** @param {Checkout} repo @param {RepoGit} run */
 async function describe(repo, run) {
   const [commit, date, shallow] = await Promise.all([
     run(["rev-parse", "HEAD"]),
@@ -244,7 +288,12 @@ async function describe(repo, run) {
   };
 }
 
-/** Compares a checkout with its upstream branch without downloading objects. */
+/**
+ * Compares a checkout with its upstream branch without downloading objects.
+ * @param {Checkout} repo
+ * @param {GitRunner} [git]
+ * @returns {Promise<RepoResult>}
+ */
 export async function check(repo, git = defaultGit) {
   const { run, branch, remote, ref } = await upstream(repo, git);
   const current = await describe(repo, run);
@@ -267,6 +316,9 @@ export async function check(repo, git = defaultGit) {
  * tracked files that differ from the current commit. A shallow clone is reset to the fetched
  * commit and its old objects are pruned, so repeated updates do not keep
  * every earlier version on disk.
+ * @param {Checkout} repo
+ * @param {{ git?: GitRunner, minimumFreeMb: number, log: (message: string) => void }} options
+ * @returns {Promise<RepoResult>}
  */
 export async function update(repo, { git = defaultGit, minimumFreeMb, log }) {
   const { run, branch, remote, ref } = await upstream(repo, git);
@@ -323,12 +375,16 @@ export async function update(repo, { git = defaultGit, minimumFreeMb, log }) {
 /**
  * Adds the adventure maps to a sparse image checkout. A full checkout already
  * has them. Refuses without enough free disk space; restores damaged files.
+ * @param {Checkout} repo
+ * @param {{ git?: GitRunner, log: (message: string) => void, minimumFreeMb?: number }} options
+ * @returns {Promise<RepoResult>}
  */
 export async function addMaps(
   repo,
   { git = defaultGit, log, minimumFreeMb = MAPS_MINIMUM_FREE_MB },
 ) {
   const owner = ownerOf(repo.toplevel);
+  /** @type {RepoGit} */
   const run = (args) => git(repo.toplevel, args, owner);
   const before = await describe(repo, run);
   if (before.maps)
@@ -370,6 +426,8 @@ export async function addMaps(
 /**
  * `folder` when it is a real directory below `top` with no symbolic link on
  * the way, else null. `top` must already be a real path.
+ * @param {string} folder
+ * @param {string} top
  */
 export function containedFolder(folder, top) {
   try {
@@ -387,6 +445,11 @@ export function containedFolder(folder, top) {
  * on its command line, so a link committed upstream (or made by the checkout's
  * owner) must never point a root chmod at /etc or /root. chmod runs as the
  * checkout's owner, who already owns everything Git wrote.
+ * @param {string} folder
+ * @param {string} top
+ * @param {Owner | null} account
+ * @param {(message: string) => void} log
+ * @param {{ owner?: Owner }} [options]
  */
 export async function ensureReadable(
   folder,
@@ -413,19 +476,22 @@ export async function ensureReadable(
   );
   if (!unreadable) return;
   log(`Making ${target} readable for the application account…`);
-  await new Promise((resolve, reject) =>
-    execFile(
-      "/usr/bin/chmod",
-      ["-R", "a+rX", "--", target],
-      {
-        env: { PATH: "/usr/bin:/bin" },
-        ...(process.getuid?.() === 0 && owner.uid !== 0 ? owner : {}),
-      },
-      (error) => (error ? reject(error) : resolve()),
-    ),
+  await /** @type {Promise<void>} */ (
+    new Promise((resolve, reject) =>
+      execFile(
+        "/usr/bin/chmod",
+        ["-R", "a+rX", "--", target],
+        {
+          env: { PATH: "/usr/bin:/bin" },
+          ...(process.getuid?.() === 0 && owner.uid !== 0 ? owner : {}),
+        },
+        (error) => (error ? reject(error) : resolve()),
+      ),
+    )
   );
 }
 
+/** @param {string} name @returns {Owner | null} */
 function accountId(name) {
   try {
     const entry = readFileSync("/etc/passwd", "utf8")
@@ -451,7 +517,8 @@ export async function run({
   account = null,
   print = (line) => process.stdout.write(line + "\n"),
 }) {
-  const log = (message) => print(message);
+  const log = (/** @type {string} */ message) => print(message);
+  /** @param {RepoResult | { id: string, path: string, status: string, message: string }} result */
   const report = (result) => print("@@REPO " + JSON.stringify(result));
   let failed = false;
   for (const repo of await locate(root, git)) {
@@ -500,8 +567,8 @@ export async function run({
             : result.status === "updated"
               ? mode === "maps"
                 ? "adventure maps added"
-                : `updated ${result.previous.slice(0, 10)} → ${result.local.slice(0, 10)}`
-              : `update available (${result.local.slice(0, 10)} → ${result.remote.slice(0, 10)})`
+                : `updated ${/** @type {string} */ (result.previous).slice(0, 10)} → ${result.local.slice(0, 10)}`
+              : `update available (${result.local.slice(0, 10)} → ${/** @type {string} */ (result.remote).slice(0, 10)})`
         }.`,
       );
     } catch (error) {
@@ -520,7 +587,7 @@ if (
 ) {
   if (process.getuid?.() !== 0)
     throw new Error("The 5etools updater must run as root.");
-  const mode = process.argv[2];
+  const mode = /** @type {"check" | "update" | "maps"} */ (process.argv[2]);
   if (process.argv.length !== 3 || !["check", "update", "maps"].includes(mode))
     throw new Error("Usage: update-5etools.mjs check|update|maps");
   process.umask(0o022);

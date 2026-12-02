@@ -2,8 +2,6 @@ import { combatantSummary } from "../features/combat/combatant-summary.ts";
 import type { Player } from "../domain/types.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import { emptyRuntime, applyHitPointChange } from "../domain/combat-runtime.ts";
 import {
   applyCombatAction,
@@ -23,6 +21,7 @@ import {
   exportCampaign,
   importCampaign,
 } from "../server/campaigns/campaign-portable.ts";
+import { createTestDatabase, insertUser } from "./helpers/database.ts";
 function entry(initiative = 20): Combatant {
   return {
     id: crypto.randomUUID(),
@@ -205,12 +204,8 @@ test("runtime validation rejects impossible counters and unsafe numeric inputs",
   );
 });
 test("saved snapshots outlive Bestiary edits/deletion; runtime, conditions, undo and portable exports round-trip", () => {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys=ON");
-  runMigrations(database);
-  database.exec(
-    "INSERT INTO users VALUES('owner','Owner','owner','hash',1,1,1)",
-  );
+  const database = createTestDatabase();
+  insertUser(database, { id: "owner", isAdmin: true, createdAt: 1 });
   const campaign = createCampaignRepository(database).create("owner", {
     name: "Runtime",
   });

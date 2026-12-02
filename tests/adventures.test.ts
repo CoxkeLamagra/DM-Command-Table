@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runMigrations } from "../db/migrations.ts";
 import { handleApi } from "../server/api/api-router.ts";
 import {
   listLocalAdventures,
@@ -29,6 +27,7 @@ import {
 import sharp from "sharp";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { sanitizeRichText } from "../server/security/sanitize-rich-text.ts";
+import { createTestDatabase, insertUser } from "./helpers/database.ts";
 
 const fixture = path.resolve("tests/fixtures/5etools-src");
 const userId = "10000000-0000-4000-8000-000000000001";
@@ -352,15 +351,14 @@ test("the API lists adventures and creates a campaign the caller owns", async ()
   const previousUploads = process.env.DM_COMMAND_TABLE_UPLOAD_PATH;
   const uploads = mkdtempSync(path.join(tmpdir(), "dmct-adventure-uploads-"));
   process.env.DM_COMMAND_TABLE_UPLOAD_PATH = uploads;
-  const database = new DatabaseSync(":memory:");
+  const database = createTestDatabase();
   try {
-    database.exec("PRAGMA foreign_keys = ON");
-    runMigrations(database);
-    database
-      .prepare(
-        "INSERT INTO users (id, display_name, username, password_hash, is_admin, created_at, updated_at) VALUES (?, 'dm', 'dm', 'hash', 0, 1, 1)",
-      )
-      .run(userId);
+    insertUser(database, {
+      id: userId,
+      username: "dm",
+      displayName: "dm",
+      createdAt: 1,
+    });
     const call = (method: string, pathname: string, body?: unknown) =>
       handleApi(
         new Request(`http://localhost/api/${pathname}`, {

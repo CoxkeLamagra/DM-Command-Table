@@ -30,6 +30,7 @@ import {
 } from "../server/media/screenshots.ts";
 import { RevisionConflictError } from "../server/http/conflicts.ts";
 import { handleApi } from "../server/api/api-router.ts";
+import { createTestDatabase, insertUsers } from "./helpers/database.ts";
 
 const goblin: MonsterInput = {
   name: "Goblin",
@@ -48,12 +49,11 @@ const goblin: MonsterInput = {
   favorite: false,
 };
 function fixture() {
-  const db = new DatabaseSync(":memory:");
-  db.exec("PRAGMA foreign_keys=ON");
-  runMigrations(db);
-  db.exec(
-    "INSERT INTO users VALUES('owner','Owner','owner','hash',0,1,1),('other','Other','other','hash',0,1,1)",
-  );
+  const db = createTestDatabase();
+  insertUsers(db, [
+    { id: "owner", createdAt: 1 },
+    { id: "other", createdAt: 1 },
+  ]);
   const campaigns = createCampaignRepository(db);
   const a = campaigns.create("owner", { name: "A" });
   const b = campaigns.create("owner", { name: "B" });

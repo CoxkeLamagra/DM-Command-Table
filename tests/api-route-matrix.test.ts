@@ -10,8 +10,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runMigrations } from "../db/migrations.ts";
 import { handleApi } from "../server/api/api-router.ts";
+import { createTestDatabase, insertUser } from "./helpers/database.ts";
 
 // Locks the observable behaviour of every catch-all API path x method x role:
 // the status code and the top-level JSON keys of the response. Any routing,
@@ -119,14 +119,20 @@ const encounter = (
 });
 
 async function seedTemplate(file: string): Promise<Seed> {
-  const database = new DatabaseSync(file);
-  database.exec("PRAGMA foreign_keys = ON");
-  runMigrations(database);
-  const insert = database.prepare(
-    "INSERT INTO users (id, display_name, username, password_hash, is_admin, created_at, updated_at) VALUES (?, ?, ?, 'hash', 0, 1, 1)",
-  );
-  for (const name of ["owner", "editor", "viewer", "outsider", "newbie"])
-    insert.run(ids[name as keyof typeof ids], name, name);
+  const database = createTestDatabase(file);
+  for (const name of [
+    "owner",
+    "editor",
+    "viewer",
+    "outsider",
+    "newbie",
+  ] as const)
+    insertUser(database, {
+      id: ids[name],
+      username: name,
+      displayName: name,
+      createdAt: 1,
+    });
   const owner = ids.owner;
   const campaign = await created<{ id: string }>(
     call(database, owner, "POST", "campaigns", { name: "Matrix" }),

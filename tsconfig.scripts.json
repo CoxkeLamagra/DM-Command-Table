@@ -1,0 +1,21 @@
+{
+  // Type-checks the plain JavaScript maintenance scripts and the root-run
+  // Debian update helpers. Kept apart from tsconfig.json so Next.js's global
+  // types (such as a required NODE_ENV) do not apply to code outside the app.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2024"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "types": ["node"]
+  },
+  "include": ["scripts/**/*.mjs", "deploy/**/*.mjs"]
+}

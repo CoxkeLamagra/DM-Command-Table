@@ -10,6 +10,6 @@ const child = spawn(process.execPath, [".next/standalone/server.js"], {
     HOSTNAME: process.env.DM_COMMAND_TABLE_BIND_ADDRESS || "127.0.0.1",
   },
 });
-for (const signal of ["SIGINT", "SIGTERM"])
+for (const signal of /** @type {const} */ (["SIGINT", "SIGTERM"]))
   process.on(signal, () => child.kill(signal));
 child.on("exit", (code) => process.exit(code ?? 1));

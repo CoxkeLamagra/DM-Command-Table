@@ -6,13 +6,15 @@ import {
   checkPicomatchPatch,
 } from "./check-picomatch-patch.mjs";
 
+/** @typedef {{ dev?: boolean, version: string, paths?: string[] }} AuditFinding */
+
 const result = spawnSync(
   process.platform === "win32" ? "pnpm.cmd" : "pnpm",
   ["audit", "--json"],
   { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 120000 },
 );
 if (result.error) throw result.error;
-if (result.signal || ![0, 1].includes(result.status))
+if (result.signal || !(result.status === 0 || result.status === 1))
   throw new Error("The dependency audit did not complete.");
 let audit;
 try {
@@ -33,7 +35,8 @@ for (const advisory of Object.values(audit.advisories)) {
     advisory.module_name === "braces" &&
     advisory.findings.length > 0 &&
     advisory.findings.every(
-      (finding) => finding.dev && finding.version === "3.0.3",
+      (/** @type {AuditFinding} */ finding) =>
+        finding.dev && finding.version === "3.0.3",
     )
   )
     patched = true;
@@ -42,10 +45,10 @@ for (const advisory of Object.values(audit.advisories)) {
     advisory.module_name === "picomatch" &&
     advisory.findings.length > 0 &&
     advisory.findings.every(
-      (finding) =>
+      (/** @type {AuditFinding} */ finding) =>
         finding.dev &&
         ["2.3.2", "4.0.4"].includes(finding.version) &&
-        finding.paths?.length > 0,
+        (finding.paths?.length ?? 0) > 0,
     )
   ) {
     for (const finding of advisory.findings)
@@ -69,7 +72,7 @@ if (patched) {
     entry = require.resolve(name);
     require = createRequire(entry);
   }
-  const braces = require(entry);
+  const braces = require(/** @type {string} */ (entry));
   assert.deepEqual(braces.expand("a/{b,c}"), ["a/b", "a/c"]);
   for (const pattern of [
     "{".repeat(2000) + "x" + "}".repeat(2000),

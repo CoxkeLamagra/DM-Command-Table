@@ -1,8 +1,6 @@
 import { emptyRuntime } from "../domain/combat-runtime.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import { createCampaignRepository } from "../server/campaigns/campaign-repository.ts";
 import { createContentRepository } from "../server/content/content-repository.ts";
 import { createEncounterRepository } from "../server/encounters/encounter-repository.ts";
@@ -11,19 +9,21 @@ import { deleteManagedUser } from "../server/identity/accounts.ts";
 import { listScreenshots } from "../server/media/screenshots.ts";
 import { applyCombatAction, orderedCombatants } from "../domain/combat.ts";
 import type { Combatant, CombatEncounter } from "../domain/encounters.ts";
+import {
+  createTestDatabase,
+  insertUsers,
+  addCampaignMember,
+} from "./helpers/database.ts";
 function fixture() {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys=ON");
-  runMigrations(database);
-  database.exec(
-    "INSERT INTO users VALUES('owner','Owner','owner','hash',1,1,1); INSERT INTO users VALUES('editor','Editor','editor','hash',0,1,1)",
-  );
+  const database = createTestDatabase();
+  insertUsers(database, [
+    { id: "owner", isAdmin: true, createdAt: 1 },
+    { id: "editor", createdAt: 1 },
+  ]);
   const campaign = createCampaignRepository(database).create("owner", {
     name: "Fixture",
   });
-  database
-    .prepare("INSERT INTO campaign_members VALUES(?,?,'editor',1,1)")
-    .run(campaign.id, "editor");
+  addCampaignMember(database, campaign.id, "editor", "editor", 1);
   return {
     database,
     campaign,

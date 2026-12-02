@@ -1,7 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import {
   authenticateUser,
   createSessionRecord,
@@ -13,10 +11,9 @@ import {
   updateManagedUser,
 } from "../server/identity/accounts.ts";
 import { hashPassword, verifyPassword } from "../server/security/passwords.ts";
+import { createTestDatabase } from "./helpers/database.ts";
 function fixture() {
-  const db = new DatabaseSync(":memory:");
-  runMigrations(db);
-  return db;
+  return createTestDatabase();
 }
 test("a concurrent password reset invalidates login verification and pending session grants", async () => {
   const db = fixture();

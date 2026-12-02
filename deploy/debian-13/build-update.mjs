@@ -5,6 +5,18 @@ import { pathToFileURL } from "node:url";
 
 export const UPDATE_REPOSITORY =
   "https://github.com/CoxkeLamagra/DM-Command-Table.git";
+
+/**
+ * @typedef {(
+ *   command: string,
+ *   args: string[],
+ *   cwd: string,
+ *   capture: boolean,
+ *   env: Record<string, string | undefined>,
+ * ) => string} BuildRunner
+ */
+
+/** @param {string} target */
 export function validateTarget(target) {
   if (!/^(latest|origin\/main|v\d+\.\d+\.\d+|[a-f0-9]{40})$/.test(target))
     throw new Error(
@@ -12,6 +24,7 @@ export function validateTarget(target) {
     );
   return target;
 }
+/** @param {string} output */
 export function latestRelease(output) {
   const tags = output
     .split("\n")
@@ -30,6 +43,7 @@ export function latestRelease(output) {
 }
 // Maps a validated target to the single ref fetched for it. Tags and main are
 // stored under their usual local names so `rev-parse` resolves them as before.
+/** @param {string} target */
 export function fetchRefspec(target) {
   validateTarget(target);
   if (target === "latest")
@@ -75,6 +89,12 @@ child.on("exit", (code, signal) => {
   process.exit(code ?? 128 + (constants.signals[signal] ?? 0));
 });
 `;
+/**
+ * @param {string} command
+ * @param {string[]} args
+ * @param {string} cwd
+ * @param {Record<string, string | undefined>} [env]
+ */
 export function executeBuildCommand(
   command,
   args,
@@ -103,11 +123,16 @@ export function executeBuildCommand(
     );
   return result.stdout ?? "";
 }
+/**
+ * @param {string} directory
+ * @param {BuildRunner} [execute]
+ */
 export function buildUpdate(directory, target = "latest", execute) {
   validateTarget(target);
   const root = path.resolve(directory),
     source = path.join(root, "source"),
     runtime = path.join(root, "runtime");
+  /** @type {Record<string, string | undefined>} */
   const env = {
     ...process.env,
     CI: "1",
@@ -124,9 +149,10 @@ export function buildUpdate(directory, target = "latest", execute) {
       delete env[key];
   delete env.NODE_ENV;
   const runner = execute ?? executeBuildCommand;
+  /** @param {string} command @param {string[]} args @param {string} cwd */
   const run = (command, args, cwd, capture = false) =>
     runner(command, args, cwd, capture, env);
-  const step = (id) => console.log(`@@STEP ${id}`);
+  const step = (/** @type {string} */ id) => console.log(`@@STEP ${id}`);
   step("fetch");
   const selected =
     target === "latest"

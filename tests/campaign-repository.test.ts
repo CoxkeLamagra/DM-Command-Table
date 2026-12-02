@@ -1,29 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import { createCampaignRepository } from "../server/campaigns/campaign-repository.ts";
 import { RevisionConflictError } from "../server/http/conflicts.ts";
+import { createTestDatabase, insertUsers } from "./helpers/database.ts";
 
 function fixture() {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys = ON");
-  runMigrations(database);
-  const now = Date.now();
-  database
-    .prepare(
-      `INSERT INTO users
-      (id, display_name, username, password_hash, is_admin, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 1, ?, ?)`,
-    )
-    .run("owner", "Owner", "owner", "hash", now, now);
-  database
-    .prepare(
-      `INSERT INTO users
-      (id, display_name, username, password_hash, is_admin, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 0, ?, ?)`,
-    )
-    .run("viewer", "Viewer", "viewer", "hash", now, now);
+  const database = createTestDatabase();
+  insertUsers(database, [{ id: "owner", isAdmin: true }, "viewer"]);
   return { database, repository: createCampaignRepository(database) };
 }
 
