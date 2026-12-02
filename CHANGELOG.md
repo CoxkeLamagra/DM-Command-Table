@@ -2,6 +2,10 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.11.0 — 2026-12-02
+
+- **Instant updates from other devices**: when someone saves a change to a campaign you have open, the **Campaign updates available** bar appears within a second or two instead of after up to 8 seconds. Each open tab keeps one live connection (`GET /api/events`, Server-Sent Events) and no longer checks the server every 8 seconds. If that connection drops, the page goes back to checking every 8 seconds and reconnects by itself. The connection needs a signed-in account with access to the campaign, and closes within 20 seconds of signing out or losing access. Hidden tabs close their connection. The included Nginx site needs no change; schema version 4 and the update helpers are unchanged, and no `install-gui-updater` run is needed.
+
 ## 12.10.0 — 2026-12-02
 
 - **Combat keyboard shortcuts**: **N** next turn, **↓**/**↑** (or **J**/**K**) to select combatants, **T** to jump to the current turn, **D**/**H** to type damage or healing and apply it with Enter, **Shift+U** to undo an HP change, **U** to undo the last saved change, **C** for conditions, **A** to add combatants and **Ctrl/⌘+S** to save. Press **?** or the keyboard icon in the turn bar for the list. Single keys are ignored while typing in a field or while a dialog is open; destructive encounter actions have no shortcut. Button tooltips name their key. API routes, schema version 4 and the update helpers are unchanged.

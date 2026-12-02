@@ -130,10 +130,26 @@ export async function authenticateUser(
 }
 
 export async function getUser(database = getDatabase()): Promise<User | null> {
+  return userForSessionToken(database, await currentSessionToken());
+}
+
+/** The raw session cookie of the current request, if any. */
+export async function currentSessionToken(): Promise<string | undefined> {
   const { cookies } = await import("next/headers");
-  const token = (await cookies()).get(COOKIE_NAME)?.value;
+  return (await cookies()).get(COOKIE_NAME)?.value;
+}
+
+/**
+ * Resolves a session token to its signed-in account, or null when the token is
+ * malformed, unknown or expired. Long-lived connections call this again to
+ * notice sign-outs and expiry.
+ */
+export function userForSessionToken(
+  database: DatabaseSync,
+  token: string | undefined,
+  now = Date.now(),
+): User | null {
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-  const now = Date.now();
   if (now - (sessionCleanup.get(database) ?? 0) >= 60_000) {
     statement(database, "DELETE FROM local_sessions WHERE expires_at <= ?").run(
       now,

@@ -3,6 +3,27 @@ export async function requestJson<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
+  const mutation = (init.method ?? "GET").toUpperCase() !== "GET";
+  if (mutation) pendingMutations++;
+  try {
+    return await sendJson<T>(path, init);
+  } finally {
+    if (mutation) pendingMutations--;
+  }
+}
+
+let pendingMutations = 0;
+
+/**
+ * Saves from this browser tab that have not answered yet. Live updates wait
+ * for them, so a pushed revision caused by our own save is not reported as
+ * someone else's change.
+ */
+export function pendingMutationCount(): number {
+  return pendingMutations;
+}
+
+async function sendJson<T>(path: string, init: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, {
