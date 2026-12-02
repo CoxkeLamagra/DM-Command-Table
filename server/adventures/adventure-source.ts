@@ -1,7 +1,8 @@
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { fiveEToolsRoot } from "../bestiary/fiveetools-source.ts";
+import { readFileWithin } from "../support/bounded-file.ts";
 
 /**
  * Read-only access to the adventures in the local 5etools copy
@@ -66,10 +67,7 @@ let index: { key: string; value: Promise<Index> } | null = null;
 const files = new Map<string, Promise<unknown[]>>();
 
 async function readBounded(file: string, limit: number): Promise<string> {
-  const info = await stat(file);
-  if (!info.isFile() || info.size > limit)
-    throw new Error(`Unreadable adventure file: ${file}`);
-  return (await readFile(file)).toString("utf8");
+  return (await readFileWithin(file, limit, "adventure file")).toString("utf8");
 }
 
 function summarize(value: z.infer<typeof adventureSummary>): AdventureSummary {

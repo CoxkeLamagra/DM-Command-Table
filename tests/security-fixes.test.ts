@@ -238,3 +238,25 @@ test("legacy login upgrade cannot overwrite a concurrent credential reset", asyn
     db.close();
   }
 });
+
+test("bounded file reads check the file they read", async () => {
+  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+  const { execFileSync } = await import("node:child_process");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const { readFileWithin } = await import("../server/support/bounded-file.ts");
+  const folder = await mkdtemp(path.join(tmpdir(), "dmct-bounded-"));
+  try {
+    const file = path.join(folder, "data.json");
+    await writeFile(file, "0123456789");
+    assert.equal((await readFileWithin(file, 10)).toString(), "0123456789");
+    await assert.rejects(readFileWithin(file, 9), /Unreadable file/);
+    await assert.rejects(readFileWithin(folder, 100), /Unreadable file/);
+    const fifo = path.join(folder, "pipe.json");
+    execFileSync("mkfifo", [fifo]);
+    // A FIFO must be refused without blocking on a writer.
+    await assert.rejects(readFileWithin(fifo, 100), /Unreadable file/);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});

@@ -2,6 +2,14 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.11.1 — 2026-12-02
+
+- **Security**: a database error while checking for campaign changes (for example a busy database) could end the server process, because the check runs on a timer. It is now retried at the next check, and a change is only marked as sent once every watcher has been handled.
+- **Security**: only this site's own pages can open a live update connection. Pages on another site or a sibling subdomain, which still receive the session cookie, could open connections in a visitor's name and use up their 12 connection slots.
+- **Security**: a live update connection that stops reading (a stalled proxy or a half-open network connection) is closed once 64 events are waiting, instead of the server queueing events for it until it disconnects.
+- **Security**: files from the local 5etools copy (adventure and bestiary data and monster tokens) are size-checked and read through the same open file, so a file replaced or grown between the check and the read can no longer bypass the size limit, and a pipe in place of a file is refused without blocking.
+- Simpler code: account stream limits use a counter instead of scanning every open connection, the stream is set up only after its slot is granted, the 5etools readers share one bounded reader, and request-method and colour checks are shared. API routes, schema version 4 and the update helpers are unchanged; no `install-gui-updater` run or Nginx change is needed.
+
 ## 12.11.0 — 2026-12-02
 
 - **Instant updates from other devices**: when someone saves a change to a campaign you have open, the **Campaign updates available** bar appears within a second or two instead of after up to 8 seconds. Each open tab keeps one live connection (`GET /api/events`, Server-Sent Events) and no longer checks the server every 8 seconds. If that connection drops, the page goes back to checking every 8 seconds and reconnects by itself. The connection needs a signed-in account with access to the campaign, and closes within 20 seconds of signing out or losing access. Hidden tabs close their connection. The included Nginx site needs no change; schema version 4 and the update helpers are unchanged, and no `install-gui-updater` run is needed.

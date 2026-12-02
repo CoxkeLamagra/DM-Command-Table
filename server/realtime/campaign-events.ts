@@ -52,6 +52,7 @@ export function createCampaignEventHub(options: CampaignEventHubOptions) {
 
   const byCampaign = new Map<string, Set<CampaignSubscriber>>();
   const revisions = new Map<string, number>();
+  const perUser = new Map<string, number>();
   let total = 0;
   let scheduled = false;
   let stopCommits: (() => void) | undefined;
@@ -79,6 +80,9 @@ export function createCampaignEventHub(options: CampaignEventHubOptions) {
     const set = byCampaign.get(subscriber.campaignId);
     if (!set?.delete(subscriber)) return;
     total--;
+    const mine = (perUser.get(subscriber.userId) ?? 1) - 1;
+    if (mine) perUser.set(subscriber.userId, mine);
+    else perUser.delete(subscriber.userId);
     if (!set.size) {
       byCampaign.delete(subscriber.campaignId);
       revisions.delete(subscriber.campaignId);
@@ -107,24 +111,32 @@ export function createCampaignEventHub(options: CampaignEventHubOptions) {
   function check(): void {
     scheduled = false;
     for (const [campaignId, subscribers] of [...byCampaign]) {
+      // Runs from timers: a database error must never escape and end the
+      // process. The revision is only recorded once every watcher has been
+      // handled, so the next check retries anything skipped here.
       let revision: number | null;
+      let allowed: Map<CampaignSubscriber, boolean>;
       try {
         revision = currentRevision(campaignId);
+        if (revision !== null && revision === revisions.get(campaignId))
+          continue;
+        // A change can be a removed membership, so access is re-checked
+        // before anything about the campaign is sent.
+        allowed = new Map(
+          [...subscribers].map((subscriber) => [
+            subscriber,
+            revision !== null && stillAllowed(subscriber),
+          ]),
+        );
       } catch {
         return; // Database busy or closing; the next check retries.
       }
-      if (revision === null) {
-        for (const subscriber of [...subscribers]) revoke(subscriber);
-        continue;
+      for (const [subscriber, ok] of allowed) {
+        if (!ok) revoke(subscriber);
+        else if (revision !== null) send(subscriber, revision);
       }
-      if (revision === revisions.get(campaignId)) continue;
-      revisions.set(campaignId, revision);
-      for (const subscriber of [...subscribers]) {
-        // A change can be a removed membership, so access is re-checked
-        // before anything about the campaign is sent.
-        if (stillAllowed(subscriber)) send(subscriber, revision);
-        else revoke(subscriber);
-      }
+      if (revision !== null && byCampaign.has(campaignId))
+        revisions.set(campaignId, revision);
     }
   }
 
@@ -175,9 +187,7 @@ export function createCampaignEventHub(options: CampaignEventHubOptions) {
 
   function subscribe(subscriber: CampaignSubscriber): SubscribeResult {
     if (total >= maxTotal) return { ok: false, reason: "limit" };
-    let mine = 0;
-    for (const set of byCampaign.values())
-      for (const other of set) if (other.userId === subscriber.userId) mine++;
+    const mine = perUser.get(subscriber.userId) ?? 0;
     if (mine >= maxPerUser) return { ok: false, reason: "limit" };
     const revision = currentRevision(subscriber.campaignId);
     if (revision === null) return { ok: false, reason: "missing" };
@@ -189,6 +199,7 @@ export function createCampaignEventHub(options: CampaignEventHubOptions) {
     }
     set.add(subscriber);
     total++;
+    perUser.set(subscriber.userId, mine + 1);
     start();
     return { ok: true, revision, unsubscribe: () => remove(subscriber) };
   }
