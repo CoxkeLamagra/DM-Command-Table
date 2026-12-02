@@ -1,6 +1,6 @@
 /**
  * Renders 5etools adventure entries as rich-text HTML that fits the notes
- * policy (features/rich-text/policy.ts). Sections become h2/h3 headings,
+ * policy (domain/rich-text-policy.ts). Sections become h2/h3 headings,
  * tables become lists, read-aloud boxes become blockquotes, and maps are shown
  * as figures when they were stored for the campaign (see renderWithMaps);
  * other images become a short note. Unknown entry types

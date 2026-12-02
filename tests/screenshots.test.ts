@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import { createCampaignRepository } from "../server/campaigns/campaign-repository.ts";
 import { createContentRepository } from "../server/content/content-repository.ts";
 import {
@@ -9,27 +7,20 @@ import {
   extractScreenshotIds,
   listScreenshots,
 } from "../server/media/screenshots.ts";
+import {
+  createTestDatabase,
+  insertUsers,
+  addCampaignMember,
+} from "./helpers/database.ts";
 
 test("embedded screenshots become protected campaign resources", async () => {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys = ON");
-  runMigrations(database);
+  const database = createTestDatabase();
   const now = Date.now();
-  const addUser = database.prepare(
-    `INSERT INTO users
-      (id, display_name, username, password_hash, is_admin, created_at, updated_at)
-     VALUES (?, ?, ?, 'hash', 0, ?, ?)`,
-  );
-  addUser.run("owner", "Owner", "owner", now, now);
-  addUser.run("viewer", "Viewer", "viewer", now, now);
+  insertUsers(database, ["owner", "viewer"]);
   const campaign = createCampaignRepository(database).create("owner", {
     name: "Campaign",
   });
-  database
-    .prepare(
-      "INSERT INTO campaign_members (campaign_id,user_id,role,created_at,updated_at) VALUES (?,?,'viewer',?,?)",
-    )
-    .run(campaign.id, "viewer", now, now);
+  addCampaignMember(database, campaign.id, "viewer", "viewer", now);
   const screenshotId = crypto.randomUUID();
   database
     .prepare(
@@ -66,8 +57,7 @@ test("embedded screenshots become protected campaign resources", async () => {
 
 test("image uploads reject SVG payloads disguised as PNG", async () => {
   const { saveScreenshot } = await import("../server/media/screenshots.ts");
-  const database = new DatabaseSync(":memory:");
-  runMigrations(database);
+  const database = createTestDatabase();
   const file = new File(
     [
       '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>',

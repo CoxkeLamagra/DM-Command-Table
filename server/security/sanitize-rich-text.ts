@@ -3,7 +3,7 @@ import sanitizeHtml from "sanitize-html";
 import {
   RICH_TEXT_TAGS,
   safeColorPatterns,
-} from "../../features/rich-text/policy.ts";
+} from "../../domain/rich-text-policy.ts";
 
 export function sanitizeRichText(value: string): string {
   return sanitizeHtml(value, {

@@ -22,6 +22,7 @@ import {
   verifyBackup,
   restoreLocalBackup,
 } from "../scripts/local-backup.mjs";
+import { insertUser } from "./helpers/database.ts";
 
 test("local backups include WAL data and recorded screenshots and restore into an empty destination", () => {
   const root = mkdtempSync(path.join(tmpdir(), "dmct-backup-test-"));
@@ -32,9 +33,7 @@ test("local backups include WAL data and recorded screenshots and restore into a
   db.exec("PRAGMA journal_mode=WAL");
   runMigrations(db);
   const now = Date.now();
-  db.prepare(
-    "INSERT INTO users(id,display_name,username,password_hash,is_admin,created_at,updated_at) VALUES('owner','Owner','owner','hash',1,?,?)",
-  ).run(now, now);
+  insertUser(db, { id: "owner", isAdmin: true, createdAt: now });
   const id = crypto.randomUUID(),
     filename = id + ".webp";
   writeFileSync(path.join(uploadPath, filename), "image-bytes");
@@ -76,9 +75,12 @@ test("backup holds writers only through the copy and remains valid after live fi
   const db = new DatabaseSync(databasePath);
   db.exec("PRAGMA journal_mode=WAL");
   runMigrations(db);
-  db.exec(
-    "INSERT INTO users(id,display_name,username,password_hash,is_admin,created_at,updated_at) VALUES('owner','Original','owner','hash',1,1,1)",
-  );
+  insertUser(db, {
+    id: "owner",
+    displayName: "Original",
+    isAdmin: true,
+    createdAt: 1,
+  });
   const id = crypto.randomUUID(),
     filename = id + ".webp",
     source = path.join(uploadPath, filename);

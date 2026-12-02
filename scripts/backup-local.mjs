@@ -22,7 +22,9 @@ let keep = 0;
 try {
   keep = backupRetention(process.env.DM_COMMAND_TABLE_BACKUP_KEEP);
 } catch (error) {
-  console.error(`${error.message} Keeping every backup.`);
+  console.error(
+    `${/** @type {Error} */ (error).message} Keeping every backup.`,
+  );
 }
 console.log(createLocalBackup({ databasePath, uploadPath, destination }));
 // Only after the new backup is verified. Messages go to stderr because the
@@ -31,5 +33,7 @@ try {
   for (const folder of pruneLocalBackups(backupRoot, keep))
     console.error(`Removed old backup ${folder}`);
 } catch (error) {
-  console.error(`Could not remove old backups: ${error.message}`);
+  console.error(
+    `Could not remove old backups: ${/** @type {Error} */ (error).message}`,
+  );
 }

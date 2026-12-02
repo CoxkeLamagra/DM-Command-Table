@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { FiveEToolsMonster } from "./fiveetools.ts";
-import { catalogueKey } from "../../domain/catalogue-search.ts";
+import { catalogueKey } from "./catalogue-search.ts";
 
 const number = z.number().finite();
 const entries = z

@@ -2,6 +2,10 @@ import net from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
+/**
+ * @param {string} version
+ * @param {{ direct?: string, proxy?: string, socketPath?: string, attempts?: number, retryDelay?: number }} [options]
+ */
 export async function checkInstallation(
   version,
   {
@@ -23,7 +27,9 @@ export async function checkInstallation(
           redirect: "error",
         });
         if (!response.ok) throw new Error("Application health request failed.");
-        const health = await response.json();
+        const health = /** @type {{ status?: unknown, version?: unknown }} */ (
+          await response.json()
+        );
         if (health.status !== "ready" || health.version !== version)
           throw new Error("Application is not ready at the expected version.");
       }
@@ -33,36 +39,38 @@ export async function checkInstallation(
       });
       if (unauthorized.status !== 401)
         throw new Error("Unauthenticated campaign access must return 401.");
-      await new Promise((resolve, reject) => {
-        const socket = net.createConnection(socketPath);
-        let data = "";
-        const fail = (error) => {
-          socket.destroy();
-          reject(error);
-        };
-        socket.setTimeout(5000, () =>
-          fail(new Error("Updater socket timed out.")),
-        );
-        socket.on("error", fail);
-        socket.on("connect", () => socket.write('{"action":"status"}\n'));
-        socket.on("data", (chunk) => {
-          data += chunk.toString("utf8");
-          if (data.length > 128 * 1024)
-            fail(new Error("Updater response is too large."));
-        });
-        socket.on("end", () => {
-          try {
-            const status = JSON.parse(data);
-            if (status.available !== true || status.target !== "latest")
-              throw new Error(
-                "Automatic updater is unavailable or not configured for latest stable releases.",
-              );
-            resolve();
-          } catch (error) {
-            fail(error);
-          }
-        });
-      });
+      await /** @type {Promise<void>} */ (
+        new Promise((resolve, reject) => {
+          const socket = net.createConnection(socketPath);
+          let data = "";
+          const fail = (/** @type {unknown} */ error) => {
+            socket.destroy();
+            reject(error);
+          };
+          socket.setTimeout(5000, () =>
+            fail(new Error("Updater socket timed out.")),
+          );
+          socket.on("error", fail);
+          socket.on("connect", () => socket.write('{"action":"status"}\n'));
+          socket.on("data", (chunk) => {
+            data += chunk.toString("utf8");
+            if (data.length > 128 * 1024)
+              fail(new Error("Updater response is too large."));
+          });
+          socket.on("end", () => {
+            try {
+              const status = JSON.parse(data);
+              if (status.available !== true || status.target !== "latest")
+                throw new Error(
+                  "Automatic updater is unavailable or not configured for latest stable releases.",
+                );
+              resolve();
+            } catch (error) {
+              fail(error);
+            }
+          });
+        })
+      );
       return;
     } catch (error) {
       failure = error;

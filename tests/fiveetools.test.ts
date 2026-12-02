@@ -5,7 +5,7 @@ import {
   convertCatalogueMonster,
   getMonsterSummary,
   monsterIdentity,
-} from "../features/bestiary/fiveetools.ts";
+} from "../domain/fiveetools.ts";
 
 test("5eTools text markup is converted to readable local text", () => {
   assert.equal(

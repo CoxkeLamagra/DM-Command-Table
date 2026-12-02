@@ -1,24 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import { handleApi } from "../server/api/api-router.ts";
+import { createTestDatabase, insertUsers } from "./helpers/database.ts";
 
 const ownerId = "11111111-1111-4111-8111-111111111111";
 const viewerId = "22222222-2222-4222-8222-222222222222";
 
 function fixture() {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys = ON");
-  runMigrations(database);
-  const now = Date.now();
-  const insert = database.prepare(
-    `INSERT INTO users
-      (id, display_name, username, password_hash, is_admin, created_at, updated_at)
-     VALUES (?, ?, ?, 'hash', 0, ?, ?)`,
-  );
-  insert.run(ownerId, "Owner", "owner", now, now);
-  insert.run(viewerId, "Viewer", "viewer", now, now);
+  const database = createTestDatabase();
+  insertUsers(database, [
+    { id: ownerId, username: "owner", displayName: "Owner" },
+    { id: viewerId, username: "viewer", displayName: "Viewer" },
+  ]);
   return database;
 }
 

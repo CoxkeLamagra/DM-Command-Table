@@ -23,11 +23,14 @@ const child = spawn(
     },
   },
 );
+/** @param {NodeJS.Signals} signal */
 const kill = (signal) => {
+  const pid = /** @type {number} */ (child.pid);
   try {
-    process.kill(process.platform === "win32" ? child.pid : -child.pid, signal);
+    process.kill(process.platform === "win32" ? pid : -pid, signal);
   } catch (error) {
-    if (error.code !== "ESRCH") throw error;
+    if (/** @type {NodeJS.ErrnoException} */ (error).code !== "ESRCH")
+      throw error;
   }
 };
 const deadline =
@@ -40,7 +43,7 @@ const deadline =
         20 * 60 * 1000,
       )
     : null;
-for (const signal of ["SIGINT", "SIGTERM"])
+for (const signal of /** @type {const} */ (["SIGINT", "SIGTERM"]))
   process.on(signal, () => kill(signal));
 child.on("error", (error) => {
   if (deadline) clearTimeout(deadline);

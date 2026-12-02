@@ -4,10 +4,9 @@ import { consumeRateLimit } from "../server/security/rate-limit.ts";
 import { sanitizeRichText } from "../server/security/sanitize-rich-text.ts";
 import { richTextToPlainText } from "../domain/rich-text-plain.ts";
 import { rejectCrossOrigin } from "../server/http/origin.ts";
-import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import { consumePersistentRateLimit } from "../server/security/sqlite-rate-limit.ts";
 import { apiError, jsonBody } from "../server/http/http.ts";
+import { createTestDatabase } from "./helpers/database.ts";
 
 test("rate limits reset after their window", () => {
   assert.deepEqual(consumeRateLimit("test-limit", 2, 1_000, 1_000), {
@@ -97,8 +96,7 @@ test("origin checks retain host validation behind a TLS-terminating proxy", () =
 });
 
 test("persistent rate limits survive independent calls and reset", () => {
-  const database = new DatabaseSync(":memory:");
-  runMigrations(database);
+  const database = createTestDatabase();
   assert.deepEqual(
     consumePersistentRateLimit(database, "login:test", 1, 1_000, 1_000),
     { allowed: true },
@@ -150,8 +148,7 @@ test("multipart readers enforce actual streamed bytes despite a misleading lengt
 test("denied auth attempts and rotating usernames cannot exhaust the shared login budget", async () => {
   const { consumeAuthRateLimit } =
     await import("../server/security/auth-rate-limit.ts");
-  const database = new DatabaseSync(":memory:");
-  runMigrations(database);
+  const database = createTestDatabase();
   try {
     for (let attempt = 0; attempt < 10; attempt++)
       assert.equal(
@@ -238,8 +235,7 @@ test("denied auth attempts and rotating usernames cannot exhaust the shared logi
 test("registration limits and shared rejection do not charge other auth buckets", async () => {
   const { consumeAuthRateLimit } =
     await import("../server/security/auth-rate-limit.ts");
-  const database = new DatabaseSync(":memory:");
-  runMigrations(database);
+  const database = createTestDatabase();
   try {
     for (let attempt = 0; attempt < 30; attempt++)
       assert.equal(

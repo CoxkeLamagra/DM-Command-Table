@@ -1,6 +1,6 @@
 {
   "name": "dm-command-table",
-  "version": "12.11.1",
+  "version": "12.11.2",
   "private": true,
   "engines": {
     "node": ">=24.19.0 <25"
@@ -10,12 +10,13 @@
     "build": "node scripts/next-command.mjs build && node scripts/copy-runtime-assets.mjs",
     "start": "node scripts/start-runtime.mjs",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.scripts.json",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "backup": "node scripts/backup-local.mjs",
     "check:storage": "node scripts/check-local-storage.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "verify": "pnpm audit:dependencies && pnpm format:check && pnpm lint && pnpm exec tsc --noEmit && pnpm test && pnpm build",
+    "verify": "pnpm audit:dependencies && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "test:browser": "playwright test",
     "restore:check": "node scripts/restore-local.mjs",
     "package:runtime": "node scripts/package-runtime.mjs",

@@ -16,7 +16,9 @@ try {
     throw new Error(
       `SQLite foreign-key check failed: ${JSON.stringify(violation)}`,
     );
-  const rows = database.prepare("SELECT filename FROM screenshots").all();
+  const rows = /** @type {Array<{ filename: string }>} */ (
+    database.prepare("SELECT filename FROM screenshots").all()
+  );
   const expected = new Set(rows.map(({ filename }) => filename));
   const actual = new Set(
     await readdir(uploadPath).catch((error) => {

@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { readFileSync, existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 
+/** @param {string} dependencyPath */
 export function resolveAuditPath(dependencyPath) {
   const names = dependencyPath.split(">");
   assert.equal(names.shift(), ".");
@@ -24,6 +25,7 @@ export function resolveAuditPath(dependencyPath) {
   return resolve.resolve("./");
 }
 
+/** @param {string} entry */
 export function checkPicomatchPatch(entry) {
   const manifest = JSON.parse(
     readFileSync(path.join(path.dirname(entry), "package.json"), "utf8"),
@@ -77,7 +79,11 @@ export function checkPicomatchPatch(entry) {
       );
     }
   }
-  for (const [pattern, input, expected] of [
+  for (const [
+    pattern,
+    input,
+    expected,
+  ] of /** @type {Array<[string, string, boolean]>} */ ([
     ["**/*.ts", "server/api.ts", true],
     ["**/*.{ts,tsx}", "features/screen.tsx", true],
     ["**/*.{ts,tsx}", "notes.md", false],
@@ -88,7 +94,7 @@ export function checkPicomatchPatch(entry) {
     ["[ab].ts", "a.ts", true],
     ['"+(foo)"', "+(foo)", true],
     ["\\+\\(foo\\)", "+(foo)", true],
-  ])
+  ]))
     assert.equal(picomatch(pattern)(input), expected, pattern);
   return manifest.version;
 }

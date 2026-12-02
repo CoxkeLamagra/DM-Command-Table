@@ -1,10 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runMigrations } from "../db/migrations.ts";
 import { createCampaignRepository } from "../server/campaigns/campaign-repository.ts";
 
 import { createSupportRepository } from "../server/support/support-repository.ts";
@@ -15,19 +13,22 @@ import {
 import { screenshotResponse } from "../server/media/screenshot-response.ts";
 import { exportCampaign } from "../server/campaigns/campaign-portable.ts";
 import { importCampaignPackage } from "../server/campaigns/campaign-package.ts";
+import {
+  createTestDatabase,
+  insertUsers,
+  addCampaignMember,
+} from "./helpers/database.ts";
 function fixture() {
-  const db = new DatabaseSync(":memory:");
-  db.exec("PRAGMA foreign_keys=ON");
-  runMigrations(db);
-  db.exec(
-    "INSERT INTO users VALUES('owner','Owner','owner','hash',1,1,1),('uploader','Uploader','uploader','hash',0,1,1),('viewer','Viewer','viewer','hash',0,1,1)",
-  );
+  const db = createTestDatabase();
+  insertUsers(db, [
+    { id: "owner", isAdmin: true, createdAt: 1 },
+    { id: "uploader", createdAt: 1 },
+    { id: "viewer", createdAt: 1 },
+  ]);
   const campaign = createCampaignRepository(db).create("owner", {
     name: "Images",
   });
-  db.prepare(
-    "INSERT INTO campaign_members VALUES(?,'viewer','viewer',1,1)",
-  ).run(campaign.id);
+  addCampaignMember(db, campaign.id, "viewer", "viewer", 1);
   const id = crypto.randomUUID();
   db.prepare(
     "INSERT INTO screenshots(id,filename,original_name,mime_type,size,uploaded_by,created_at) VALUES(?,?,?,'image/webp',4,'uploader',1)",

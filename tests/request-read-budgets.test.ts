@@ -2,12 +2,10 @@ import { createCombatRepository } from "../server/encounters/combat-repository.t
 import { createContentRepository } from "../server/content/content-repository.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DatabaseSync } from "node:sqlite";
 import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import path from "node:path";
 import { z } from "zod";
-import { runMigrations } from "../db/migrations.ts";
 import { handleApi } from "../server/api/api-router.ts";
 import { createCampaignRepository } from "../server/campaigns/campaign-repository.ts";
 import { createBestiaryRepository } from "../server/bestiary/bestiary-repository.ts";
@@ -18,6 +16,7 @@ import {
 } from "../server/http/validation.ts";
 import { combatSchema } from "../server/http/schemas.ts";
 import { apiError } from "../server/http/http.ts";
+import { createTestDatabase, insertUser } from "./helpers/database.ts";
 
 const owner = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
@@ -38,12 +37,14 @@ const monster = {
   favorite: false,
 };
 function fixture() {
-  const db = new DatabaseSync(":memory:");
-  runMigrations(db);
+  const db = createTestDatabase();
   for (const id of [owner, other])
-    db.prepare(
-      "INSERT INTO users VALUES(?, 'Assessment', ?, 'unused', 0,1,1)",
-    ).run(id, id);
+    insertUser(db, {
+      id,
+      displayName: "Assessment",
+      passwordHash: "unused",
+      createdAt: 1,
+    });
   const campaign = createCampaignRepository(db).create(owner, {
     name: "Budget",
   });

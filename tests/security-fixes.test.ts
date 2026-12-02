@@ -6,7 +6,6 @@ import { parseApiRoute } from "../server/http/api-route.ts";
 import { isPackageWork, withPackageWork } from "../server/http/package-work.ts";
 import { shouldUseSecureCookie } from "../server/security/cookies.ts";
 import { runTransaction } from "../db/transaction.ts";
-import { runMigrations } from "../db/migrations.ts";
 import { createCampaignRepository } from "../server/campaigns/campaign-repository.ts";
 import { createBestiaryRepository } from "../server/bestiary/bestiary-repository.ts";
 import { createContentRepository } from "../server/content/content-repository.ts";
@@ -15,6 +14,7 @@ import {
   createSessionRecord,
 } from "../server/identity/auth.ts";
 import { verifyPassword } from "../server/security/passwords.ts";
+import { createTestDatabase, insertUser } from "./helpers/database.ts";
 
 test("equivalent routes share import and package admission; ambiguous aliases reject", async () => {
   const imports = [
@@ -112,9 +112,13 @@ test("account quotas reject creation atomically and allow cleanup", () => {
   ];
   process.env.DM_COMMAND_TABLE_CAMPAIGNS_PER_ACCOUNT = "1";
   process.env.DM_COMMAND_TABLE_RECORDS_PER_ACCOUNT = "1";
-  const db = new DatabaseSync(":memory:");
-  runMigrations(db);
-  db.exec("INSERT INTO users VALUES('owner','Owner','owner','unused',1,1,1)");
+  const db = createTestDatabase();
+  insertUser(db, {
+    id: "owner",
+    passwordHash: "unused",
+    isAdmin: true,
+    createdAt: 1,
+  });
   try {
     const campaigns = createCampaignRepository(db),
       content = createContentRepository(db);
@@ -158,17 +162,16 @@ test("account quotas reject creation atomically and allow cleanup", () => {
 });
 
 test("legacy passwords upgrade after valid login and preserve session credential evidence", async () => {
-  const db = new DatabaseSync(":memory:");
-  runMigrations(db);
+  const db = createTestDatabase();
   const salt = Buffer.alloc(16, 3),
     hash = scryptSync("legacy-password", salt, 64, { N: 16384, r: 8, p: 1 });
   const encoded = `scrypt-v1$${salt.toString("base64")}$${hash.toString("base64")}`;
-  db.prepare("INSERT INTO users VALUES(?,?,?,?,1,1,1)").run(
-    "owner",
-    "Owner",
-    "owner",
-    encoded,
-  );
+  insertUser(db, {
+    id: "owner",
+    passwordHash: encoded,
+    isAdmin: true,
+    createdAt: 1,
+  });
   try {
     assert.equal(await verifyPassword("wrong-password", encoded), false);
     const user = await authenticateUser(db, "owner", "legacy-password");
@@ -211,17 +214,16 @@ test("SQLite page ceiling protects writes outside the transaction wrapper", asyn
 
 test("legacy login upgrade cannot overwrite a concurrent credential reset", async () => {
   const { hashPassword } = await import("../server/security/passwords.ts");
-  const db = new DatabaseSync(":memory:");
-  runMigrations(db);
+  const db = createTestDatabase();
   const salt = Buffer.alloc(16, 4),
     hash = scryptSync("legacy-password", salt, 64, { N: 16384, r: 8, p: 1 });
   const legacy = `scrypt-v1$${salt.toString("base64")}$${hash.toString("base64")}`;
-  db.prepare("INSERT INTO users VALUES(?,?,?,?,1,1,1)").run(
-    "owner",
-    "Owner",
-    "owner",
-    legacy,
-  );
+  insertUser(db, {
+    id: "owner",
+    passwordHash: legacy,
+    isAdmin: true,
+    createdAt: 1,
+  });
   try {
     const replacement = await hashPassword("replacement-password");
     const pending = authenticateUser(db, "owner", "legacy-password");

@@ -9,6 +9,7 @@ import {
   removeSearchEntry,
   writeSearchEntry,
 } from "../server/support/search-index.ts";
+import { createTestDatabase, insertUser } from "./helpers/database.ts";
 
 function schemaThreeDatabase() {
   const database = new DatabaseSync(":memory:");
@@ -28,12 +29,8 @@ function schemaThreeDatabase() {
 }
 
 function fixture() {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys=ON");
-  runMigrations(database);
-  database.exec(
-    "INSERT INTO users VALUES('owner','Owner','owner','hash',1,1,1)",
-  );
+  const database = createTestDatabase();
+  insertUser(database, { id: "owner", isAdmin: true, createdAt: 1 });
   const campaigns = createCampaignRepository(database);
   return {
     database,

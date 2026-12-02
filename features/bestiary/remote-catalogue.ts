@@ -1,6 +1,9 @@
 import { z } from "zod";
-import { catalogueIdentity, parseCatalogue } from "./local-catalogue.ts";
-import type { FiveEToolsMonster } from "./fiveetools.ts";
+import {
+  catalogueIdentity,
+  parseCatalogue,
+} from "../../domain/fiveetools-catalogue.ts";
+import type { FiveEToolsMonster } from "../../domain/fiveetools.ts";
 
 import { fetchCatalogue, readCatalogueBody } from "./catalogue-download.ts";
 import {

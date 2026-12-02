@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import {
   getServerSettings,
   saveServerSettings,
 } from "../server/administration/server-settings.ts";
+import { createTestDatabase } from "./helpers/database.ts";
 
 function fixture() {
-  const database = new DatabaseSync(":memory:");
-  runMigrations(database);
-  return database;
+  return createTestDatabase();
 }
 
 test("server settings use safe defaults and persist locally", () => {

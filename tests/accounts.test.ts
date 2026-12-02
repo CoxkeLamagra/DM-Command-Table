@@ -1,7 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DatabaseSync } from "node:sqlite";
-import { runMigrations } from "../db/migrations.ts";
 import {
   createManagedUser,
   deleteManagedUser,
@@ -10,11 +8,10 @@ import {
   updateManagedUser,
 } from "../server/identity/accounts.ts";
 import { registerUser, registrationStatus } from "../server/identity/auth.ts";
+import { createTestDatabase } from "./helpers/database.ts";
 
 test("current administrators manage local accounts without removing the final admin", async () => {
-  const database = new DatabaseSync(":memory:");
-  database.exec("PRAGMA foreign_keys = ON");
-  runMigrations(database);
+  const database = createTestDatabase();
   const owner = await registerUser(database, {
     username: "owner",
     displayName: "Owner",

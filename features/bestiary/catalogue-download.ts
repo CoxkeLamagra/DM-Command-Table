@@ -1,22 +1,7 @@
-export const BESTIARY_BASE = "https://dnd5e.lamagra.link";
+import { catalogueUrl } from "../../domain/catalogue-url.ts";
 
-export function catalogueUrl(path: string): string {
-  const url = new URL(path, BESTIARY_BASE);
-  if (
-    url.origin !== BESTIARY_BASE ||
-    url.username ||
-    url.password ||
-    !(
-      url.pathname === "/search/index.json" ||
-      /^\/data\/bestiary\/(?:index|bestiary-[a-z0-9_-]+)\.json$/i.test(
-        url.pathname,
-      ) ||
-      url.pathname.startsWith("/img/")
-    )
-  )
-    throw new Error("Invalid catalogue URL.");
-  return url.href;
-}
+export { BESTIARY_BASE, catalogueUrl } from "../../domain/catalogue-url.ts";
+
 export function fetchCatalogue(
   path: string,
   timeoutMs: number,

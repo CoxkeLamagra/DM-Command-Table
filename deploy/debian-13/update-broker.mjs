@@ -16,7 +16,55 @@ import { pathToFileURL } from "node:url";
 // local bestiary data and image checkouts, as a separate job with its own
 // state. `maps` adds the adventure maps to the image checkout (opt-in, large).
 /** @typedef {import("node:child_process").ChildProcessByStdio<null, import("node:stream").Readable, import("node:stream").Readable>} Child */
-/** @param {{ statePath: string, launch?: (mode: "check" | "update" | "maps") => Child }} options */
+/** @typedef {"check" | "update" | "maps"} CatalogueMode */
+/**
+ * One checkout as reported by the 5etools helper, with every text field cut
+ * to a fixed length.
+ * @typedef {{
+ *   id: string,
+ *   status: string,
+ *   path: string | null,
+ *   branch: string | null,
+ *   local: string | null,
+ *   localDate: string | null,
+ *   remote: string | null,
+ *   previous: string | null,
+ *   version: string | null,
+ *   shallow: boolean | null,
+ *   maps: boolean | null,
+ *   message: string | null,
+ * }} CatalogueRepository
+ */
+/**
+ * @typedef {{
+ *   id: string,
+ *   mode: CatalogueMode,
+ *   status: string,
+ *   actor: string,
+ *   startedAt: number,
+ *   finishedAt: number | null,
+ *   exitCode: number | null,
+ *   log: string,
+ *   repositories: CatalogueRepository[],
+ *   checkedAt: number | null,
+ *   checked: CatalogueRepository[],
+ * }} CatalogueJob
+ */
+/** @typedef {{ id: string, status: string }} UpdateStep */
+/**
+ * @typedef {{
+ *   id: string,
+ *   status: string,
+ *   target: string,
+ *   actor: string,
+ *   startedAt: number,
+ *   finishedAt: number | null,
+ *   exitCode: number | null,
+ *   log: string,
+ *   steps: UpdateStep[],
+ * }} UpdateJob
+ */
+/** @param {{ statePath: string, launch?: (mode: CatalogueMode) => Child }} options */
 export function createCatalogueRunner({
   statePath,
   launch = (mode) =>
@@ -44,6 +92,7 @@ export function createCatalogueRunner({
       },
     ),
 }) {
+  /** @type {CatalogueJob | null} */
   let job = null;
   try {
     job = JSON.parse(readFileSync(statePath, "utf8"));
@@ -60,8 +109,13 @@ export function createCatalogueRunner({
     job.log += "\nUpdate service restarted while this job was running.\n";
     persist();
   }
+  /** @param {unknown} value @param {number} limit */
   const text = (value, limit) =>
     typeof value === "string" ? value.slice(0, limit) : null;
+  /**
+   * @param {string} json
+   * @returns {CatalogueRepository | null}
+   */
   function repository(json) {
     let value;
     try {
@@ -97,15 +151,18 @@ export function createCatalogueRunner({
       message: text(value.message, 1000),
     };
   }
+  /** @param {string | Buffer} data */
   function append(data) {
+    const current = /** @type {{ log: string }} */ (job);
     const output = Buffer.from(
-      job.log + data.toString("utf8").replace(/\x1b\[[0-9;]*[a-zA-Z]/g, ""),
+      current.log + data.toString("utf8").replace(/\x1b\[[0-9;]*[a-zA-Z]/g, ""),
     );
     let offset = Math.max(0, output.length - 65536);
     while ((output[offset] & 0xc0) === 0x80) offset++;
-    job.log = output.subarray(offset).toString("utf8");
+    current.log = output.subarray(offset).toString("utf8");
     persist();
   }
+  /** @param {CatalogueMode} mode @param {string} actor */
   function start(mode, actor) {
     if (job?.status === "running") return;
     job = {
@@ -123,14 +180,16 @@ export function createCatalogueRunner({
       checked: job?.checked ?? [],
     };
     persist();
+    /** @param {number} code */
     const finish = (code) => {
-      if (job.status !== "running") return;
-      job.status = code === 0 ? "succeeded" : "failed";
-      job.exitCode = code;
-      job.finishedAt = Date.now();
-      if (job.repositories.length) {
-        job.checked = job.repositories;
-        job.checkedAt = job.finishedAt;
+      const current = /** @type {CatalogueJob} */ (job);
+      if (current.status !== "running") return;
+      current.status = code === 0 ? "succeeded" : "failed";
+      current.exitCode = code;
+      current.finishedAt = Date.now();
+      if (current.repositories.length) {
+        current.checked = current.repositories;
+        current.checkedAt = current.finishedAt;
       }
       persist();
     };
@@ -140,7 +199,7 @@ export function createCatalogueRunner({
       child.stdout.on("data", (data) => {
         pending += data.toString("utf8");
         const lines = pending.split("\n");
-        pending = lines.pop().slice(-8192);
+        pending = /** @type {string} */ (lines.pop()).slice(-8192);
         let log = "";
         for (const line of lines) {
           if (!line.startsWith("@@REPO ")) {
@@ -149,7 +208,8 @@ export function createCatalogueRunner({
           }
           const value = repository(line.slice(7));
           if (!value) continue;
-          job.repositories = job.repositories
+          const current = /** @type {CatalogueJob} */ (job);
+          current.repositories = current.repositories
             .filter((item) => item.id !== value.id)
             .concat(value);
         }
@@ -170,7 +230,7 @@ export function createCatalogueRunner({
   return { start, state: () => job };
 }
 
-/** @param {{ socketPath: string, statePath: string, target?: string, catalogueStatePath?: string, launchCatalogue?: (mode: "check" | "update" | "maps") => Child, launch?: () => Child }} options */
+/** @param {{ socketPath: string, statePath: string, target?: string, catalogueStatePath?: string, launchCatalogue?: (mode: CatalogueMode) => Child, launch?: () => Child }} options */
 export function createUpdateBroker({
   socketPath,
   statePath,
@@ -193,6 +253,7 @@ export function createUpdateBroker({
     statePath: catalogueStatePath,
     ...(launchCatalogue ? { launch: launchCatalogue } : {}),
   });
+  /** @type {UpdateJob | null} */
   let job = null;
   try {
     job = JSON.parse(readFileSync(statePath, "utf8"));
@@ -212,15 +273,18 @@ export function createUpdateBroker({
       "\nUpdate service restarted; inspect the service and current release before retrying.\n";
     persist();
   }
+  /** @param {string | Buffer} data */
   function append(data) {
+    const current = /** @type {{ log: string }} */ (job);
     const output = Buffer.from(
-      job.log + data.toString("utf8").replace(/\x1b\[[0-9;]*[a-zA-Z]/g, ""),
+      current.log + data.toString("utf8").replace(/\x1b\[[0-9;]*[a-zA-Z]/g, ""),
     );
     let offset = Math.max(0, output.length - 65536);
     while ((output[offset] & 0xc0) === 0x80) offset++;
-    job.log = output.subarray(offset).toString("utf8");
+    current.log = output.subarray(offset).toString("utf8");
     persist();
   }
+  /** @param {string} actor */
   function start(actor) {
     if (job?.status === "running") return;
     job = {
@@ -236,12 +300,14 @@ export function createUpdateBroker({
     };
     persist();
     let child;
+    /** @param {number} code */
     const finish = (code) => {
-      if (job.status !== "running") return;
-      job.status = code === 0 ? "succeeded" : "failed";
-      job.exitCode = code;
-      job.finishedAt = Date.now();
-      for (const step of job.steps)
+      const current = /** @type {UpdateJob} */ (job);
+      if (current.status !== "running") return;
+      current.status = code === 0 ? "succeeded" : "failed";
+      current.exitCode = code;
+      current.finishedAt = Date.now();
+      for (const step of current.steps)
         if (step.status === "running")
           step.status = code === 0 ? "succeeded" : "failed";
       persist();
@@ -251,11 +317,12 @@ export function createUpdateBroker({
       let pending = "";
       child.stdout.on("data", (data) => {
         pending = pending + data.toString("utf8");
+        const current = /** @type {UpdateJob} */ (job);
         const lines = pending.split("\n");
-        pending = lines.pop().slice(-1024);
+        pending = /** @type {string} */ (lines.pop()).slice(-1024);
         for (const line of lines) {
           if (line === "@@DONE rollback") {
-            const step = job.steps.find((step) => step.id === "rollback");
+            const step = current.steps.find((step) => step.id === "rollback");
             if (step) step.status = "succeeded";
             continue;
           }
@@ -263,11 +330,11 @@ export function createUpdateBroker({
             /^@@STEP (prerequisites|current|fetch|install|verify|test|build|browser|package|stage|backup|switch|health|cleanup|rollback)$/,
           );
           if (!match) continue;
-          for (const step of job.steps)
+          for (const step of current.steps)
             if (step.status === "running")
               step.status = match[1] === "rollback" ? "failed" : "succeeded";
-          if (!job.steps.some((step) => step.id === match[1]))
-            job.steps.push({ id: match[1], status: "running" });
+          if (!current.steps.some((step) => step.id === match[1]))
+            current.steps.push({ id: match[1], status: "running" });
         }
         append(data);
       });
@@ -282,6 +349,7 @@ export function createUpdateBroker({
       finish(-1);
     }
   }
+  /** @param {Record<string, unknown>} request */
   function handle(request) {
     const keys = Object.keys(request).sort().join(",");
     const actor =
@@ -341,19 +409,22 @@ export function createUpdateBroker({
     handle,
     server,
     listen: () =>
-      new Promise((resolve, reject) => {
-        // systemd owns the containing directory; only root can replace this socket.
-        try {
-          unlinkSync(socketPath);
-        } catch (error) {
-          if (error.code !== "ENOENT") return reject(error);
-        }
-        server.once("error", reject);
-        server.listen(socketPath, () => {
-          chmodSync(socketPath, 0o660);
-          resolve();
-        });
-      }),
+      /** @type {Promise<void>} */ (
+        new Promise((resolve, reject) => {
+          // systemd owns the containing directory; only root can replace this socket.
+          try {
+            unlinkSync(socketPath);
+          } catch (error) {
+            if (/** @type {NodeJS.ErrnoException} */ (error).code !== "ENOENT")
+              return reject(error);
+          }
+          server.once("error", reject);
+          server.listen(socketPath, () => {
+            chmodSync(socketPath, 0o660);
+            resolve();
+          });
+        })
+      ),
   };
 }
 

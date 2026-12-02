@@ -2,6 +2,12 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.11.2 — 2026-12-02
+
+- **Maintenance (no change for users)**: the maintenance scripts and the Debian update helpers (`scripts/`, `deploy/debian-13/*.mjs`) are now type-checked by `pnpm typecheck`, which `pnpm verify` runs. The 182 type errors this found are fixed with type annotations only, so the update helpers behave exactly as before and **no `install-gui-updater` run is needed**.
+- Tests create their databases, accounts and campaign members through shared helpers (`tests/helpers/database.ts`) instead of hand-written SQL, so a new column on the users table no longer breaks dozens of tests.
+- The 5etools monster conversion, catalogue parsing, token addresses and the notes policy moved from `features/` to `domain/`, because the server uses them too. A lint rule now keeps the server, the shared `domain/` code and the interface from importing each other the wrong way. API routes, schema version 4 and the Nginx site are unchanged.
+
 ## 12.11.1 — 2026-12-02
 
 - **Security**: a database error while checking for campaign changes (for example a busy database) could end the server process, because the check runs on a timer. It is now retried at the next check, and a change is only marked as sent once every watcher has been handled.

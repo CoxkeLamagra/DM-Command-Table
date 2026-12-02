@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
+/** @param {string} filename @param {Buffer} buffer */
 function checksum(filename, buffer) {
   const hash = createHash("sha256"),
     handle = openSync(filename, "r");
@@ -28,6 +29,7 @@ function checksum(filename, buffer) {
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+/** @param {string} directory */
 export function verifyBackup(directory) {
   const manifest = JSON.parse(
     readFileSync(path.join(directory, "manifest.json"), "utf8"),
@@ -46,14 +48,17 @@ export function verifyBackup(directory) {
   );
   try {
     if (
-      Object.values(database.prepare("PRAGMA quick_check").get())[0] !== "ok" ||
+      Object.values(
+        /** @type {Record<string, unknown>} */ (
+          database.prepare("PRAGMA quick_check").get()
+        ),
+      )[0] !== "ok" ||
       database.prepare("PRAGMA foreign_key_check").get()
     )
       throw new Error("Backup database integrity check failed");
-    const files = database
-      .prepare("SELECT filename FROM screenshots")
-      .all()
-      .map(({ filename }) => filename);
+    const files = /** @type {Array<{ filename: string }>} */ (
+      database.prepare("SELECT filename FROM screenshots").all()
+    ).map(({ filename }) => filename);
     for (const filename of files) {
       if (
         !/^[0-9a-f-]+\.webp$/i.test(filename) ||
@@ -68,15 +73,20 @@ export function verifyBackup(directory) {
     }
     return {
       files,
-      schemaVersion: database
-        .prepare("SELECT MAX(version) AS version FROM schema_migrations")
-        .get().version,
+      schemaVersion: /** @type {{ version: number }} */ (
+        database
+          .prepare("SELECT MAX(version) AS version FROM schema_migrations")
+          .get()
+      ).version,
     };
   } finally {
     database.close();
   }
 }
 
+/**
+ * @param {{ databasePath: string, uploadPath: string, destination: string }} options
+ */
 export function createLocalBackup({ databasePath, uploadPath, destination }) {
   const databaseFile = path.resolve(databasePath);
   const uploads = path.resolve(uploadPath);
@@ -92,7 +102,10 @@ export function createLocalBackup({ databasePath, uploadPath, destination }) {
       "Backup storage must be separate from live uploads and database",
     );
   mkdirSync(target, { recursive: false, mode: 0o700 });
-  let lock, snapshot;
+  /** @type {DatabaseSync | undefined} */
+  let lock;
+  /** @type {DatabaseSync | undefined} */
+  let snapshot;
   let locked = false;
   try {
     lock = new DatabaseSync(databaseFile);
@@ -104,9 +117,9 @@ export function createLocalBackup({ databasePath, uploadPath, destination }) {
     snapshot.exec(`VACUUM INTO '${output.replaceAll("'", "''")}'`);
     chmodSync(output, 0o600);
     mkdirSync(path.join(target, "uploads"), { mode: 0o700 });
-    const filenames = snapshot
-      .prepare("SELECT filename FROM screenshots")
-      .all();
+    const filenames = /** @type {Array<{ filename: string }>} */ (
+      snapshot.prepare("SELECT filename FROM screenshots").all()
+    );
     for (const { filename } of filenames) {
       if (!/^[0-9a-f-]+\.webp$/i.test(filename))
         throw new Error("Invalid screenshot filename");
@@ -123,6 +136,7 @@ export function createLocalBackup({ databasePath, uploadPath, destination }) {
     lock.close();
     lock = undefined;
     const buffer = Buffer.allocUnsafe(64 * 1024);
+    /** @type {Record<string, string>} */
     const screenshots = {};
     for (const { filename } of filenames)
       screenshots[filename] = checksum(
@@ -146,7 +160,7 @@ export function createLocalBackup({ databasePath, uploadPath, destination }) {
   } catch (error) {
     const errors = [error];
     try {
-      if (locked) lock.exec("ROLLBACK");
+      if (locked) lock?.exec("ROLLBACK");
     } catch (rollbackError) {
       errors.push(rollbackError);
     }
@@ -168,6 +182,7 @@ export function createLocalBackup({ databasePath, uploadPath, destination }) {
 }
 
 // Restore into an empty destination so no live database can be overwritten accidentally.
+/** @param {string} source @param {string} target */
 export function restoreLocalBackup(source, target) {
   const result = verifyBackup(source);
   if (existsSync(target))
