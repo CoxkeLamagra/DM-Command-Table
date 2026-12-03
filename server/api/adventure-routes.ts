@@ -9,6 +9,7 @@ import {
   importAdventureMonsters,
 } from "../adventures/adventure-monsters.ts";
 import {
+  collectMapEntries,
   collectMaps,
   hasLocalMaps,
   MAP_BATCH,
@@ -88,11 +89,19 @@ export async function storeAdventureMapBatch({
   const { paths } = parseInput(mapsSchema, await jsonBody(request));
   const file = await readLocalAdventure(params.id);
   if (!file) return notFound();
-  const known = new Set(collectMaps(file.data));
+  const entries = collectMapEntries(file.data);
+  const known = new Set(entries.map((entry) => entry.path));
+  const grids = new Map(
+    entries.flatMap((entry) =>
+      entry.grid ? [[entry.path, entry.grid] as const] : [],
+    ),
+  );
   const result = await storeAdventureMaps(
     database,
     context.userId,
     [...new Set(paths)].filter((path) => known.has(path)),
+    undefined,
+    grids,
   );
   return apiJson({
     images: Object.fromEntries(result.images),

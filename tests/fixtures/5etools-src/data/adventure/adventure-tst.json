@@ -37,6 +37,15 @@
                   "href": {
                     "type": "internal",
                     "path": "adventure/TST/cave.webp"
+                  },
+                  "width": 3000,
+                  "height": 2000,
+                  "grid": {
+                    "type": "square",
+                    "size": 150,
+                    "offsetX": 10,
+                    "offsetY": 20,
+                    "scale": 2
                   }
                 },
                 {

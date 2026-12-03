@@ -1,5 +1,6 @@
 import type { Screenshot } from "@/domain/types";
-import { requestJson } from "./transport";
+import type { MapGrid } from "@/domain/map-print";
+import { json, requestJson } from "./transport";
 export async function uploadScreenshot(
   file: File,
   deduplicateToken = false,
@@ -22,4 +23,19 @@ export async function listScreenshots(): Promise<Screenshot[]> {
 
 export async function deleteScreenshot(id: string): Promise<void> {
   await requestJson(`/api/screenshots/${id}`, { method: "DELETE" });
+}
+
+export type MapGridState = { grid: MapGrid | null; canEdit: boolean };
+
+/** The print grid of a stored image and whether the caller may change it. */
+export async function getMapGrid(id: string): Promise<MapGridState> {
+  return requestJson(`/api/screenshots/${id}/grid`);
+}
+
+/** Saves (or with null clears) the print grid of a stored image. */
+export async function saveMapGrid(
+  id: string,
+  grid: MapGrid | null,
+): Promise<MapGridState> {
+  return requestJson(`/api/screenshots/${id}/grid`, json("PUT", { grid }));
 }

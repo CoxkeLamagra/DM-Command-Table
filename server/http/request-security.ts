@@ -17,6 +17,7 @@ export const RATE_LIMITS = {
   password: { scope: "password", limit: 10, windowMs: HOUR },
   screenshotUpload: { scope: "screenshot-upload", limit: 30, windowMs: HOUR },
   screenshotDelete: { scope: "screenshot-delete", limit: 60, windowMs: HOUR },
+  mapGrid: { scope: "map-grid", limit: 120, windowMs: HOUR },
   adminCreate: { scope: "admin-create", limit: 20, windowMs: HOUR },
   adminUpdate: { scope: "admin-update", limit: 30, windowMs: HOUR },
   adminDelete: { scope: "admin-delete", limit: 20, windowMs: HOUR },

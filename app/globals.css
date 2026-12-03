@@ -178,3 +178,63 @@ body {
   line-height: 1.25rem;
   color: var(--muted-foreground);
 }
+
+/* Tiled A4 map printing (features/rich-text/map-print-dialog.tsx): while the
+   print dialog is open only its sheets are printed, at their true size. */
+.map-print-sheets {
+  display: none;
+}
+@media print {
+  body.printing-map > :not(.map-print-sheets) {
+    display: none !important;
+  }
+  body.printing-map {
+    background: #fff !important;
+  }
+  body.printing-map .map-print-sheets {
+    display: block;
+  }
+}
+.map-print-sheet {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  color: #000;
+  break-after: page;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.map-print-sheet:last-child {
+  break-after: auto;
+}
+.map-print-label {
+  position: absolute;
+  margin: 0;
+  font:
+    8pt/1.2 system-ui,
+    sans-serif;
+  white-space: nowrap;
+}
+.map-print-scale {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  font:
+    7pt/1 system-ui,
+    sans-serif;
+}
+.map-print-scale > span {
+  display: inline-block;
+  height: 2mm;
+  border: 0.2mm solid #000;
+  border-top: 0;
+  background: linear-gradient(
+    90deg,
+    #000 0 20%,
+    transparent 20% 40%,
+    #000 40% 60%,
+    transparent 60% 80%,
+    #000 80% 100%
+  );
+}

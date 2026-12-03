@@ -391,6 +391,14 @@ export const migrations: readonly Migration[] = [
         SELECT campaign_id, resource_type, resource_id, rowid FROM search_index;
 `,
   },
+  {
+    version: 5,
+    name: "screenshot-map-grid",
+    // JSON {size,offsetX,offsetY} in the stored image's pixels, for printing.
+    sql: `
+      ALTER TABLE screenshots ADD COLUMN map_grid TEXT;
+`,
+  },
 ];
 
 export function runMigrations(database: DatabaseSync): void {
