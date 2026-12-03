@@ -2,6 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.13.1 — 2026-12-03
+
+- **Print tokens for a whole session**: on the **Sessions** screen, open a session's encounters and choose **Print tokens** to print the monsters of all its prepared encounters in one go. Each monster starts at the most it appears in any single encounter, because tokens can be reused from one fight to the next (4 goblins in one fight and 3 in another gives 4 goblin tokens); change the counts as needed. Customised monsters are matched back to their Bestiary entry by name, so they keep their token. Players are left out.
+- **Existing servers need no manual step**: update from the Administration page as usual. No new API route, no schema change.
+
 ## 12.13.0 — 2026-12-03
 
 - **Monster token printing on A4**: tick monsters in the **Bestiary** and choose **Print tokens**, or use **Print tokens** on the **Combat** screen to get one token per monster in the encounter. Set how many copies of each you need (− / + or type a number) and print: one-square tokens are 2.4 × 2.4 cm so they fit inside a 2.5 cm square of a printed map, 77 to an A4 sheet. By default Large, Huge and Gargantuan creatures print at 2 × 2, 3 × 3 and 4 × 4 squares (4.9, 7.4 and 9.9 cm), read from the creature type; untick **Size by creature size** to print every token at 2.4 cm. Options add copy numbers (1, 2, 3…) and dashed cut lines; monsters without a token image print their name in a circle. Each sheet has a 5 cm test bar: print at 100% ("Actual size").

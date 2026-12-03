@@ -12,6 +12,23 @@ test("encounter drafts survive collapse, search and in-flight saves and load int
     page.getByRole("tab", { name: "Encounters (2)", exact: true }),
   ).toBeVisible();
   await page.getByRole("tab", { name: /^Encounters/ }).click();
+  // Printing the tokens of all the session's prepared encounters.
+  await page.getByRole("button", { name: "Print tokens", exact: true }).click();
+  const tokens = page.getByRole("dialog", { name: "Print monster tokens" });
+  await expect(
+    tokens.getByText(/most it appears in any one encounter/),
+  ).toBeVisible();
+  await expect(tokens.getByLabel("Copies of Town guard")).toHaveValue("1");
+  await tokens.getByRole("button", { name: "One more Town guard" }).click();
+  await expect(tokens.getByLabel("Copies of Town guard")).toHaveValue("2");
+  await expect(tokens.getByText(/^\d+ tokens on 1 A4 sheet\./)).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(
+    page.locator('.token-print-token[data-token="Town guard"]'),
+  ).toHaveCount(2);
+  await page.emulateMedia({ media: "screen" });
+  await page.keyboard.press("Escape");
+  await expect(tokens).toBeHidden();
   await page.getByRole("button", { name: "Encounter", exact: true }).click();
   await expect(
     page.getByRole("tab", { name: "Encounters (3)", exact: true }),
