@@ -4,7 +4,7 @@ DM Command Table is a self-hosted web application for Dungeon Masters. It keeps 
 
 You run it on your own server, typically a small Debian LXC container on your home network, and use it from any browser. Your accounts and campaign data stay on that server; nothing is stored in the cloud.
 
-Current release: **12.11.4**. See the [Changelog](CHANGELOG.md).
+Current release: **12.12.0**. See the [Changelog](CHANGELOG.md).
 
 ## What you can do with it
 
@@ -94,7 +94,7 @@ Open the container console as **root** and run:
 set -euo pipefail
 apt-get update
 apt-get install -y ca-certificates curl
-curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.11.4/deploy/debian-13/install-dm-command-table \
+curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.12.0/deploy/debian-13/install-dm-command-table \
   -o /root/install-dm-command-table
 bash /root/install-dm-command-table
 ```

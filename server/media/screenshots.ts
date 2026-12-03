@@ -4,6 +4,7 @@ import {
   tokenHash,
 } from "./reusable-token.ts";
 import { extractLocalImageIds } from "../../domain/local-media.ts";
+import { normalizeGrid, type MapGrid } from "../../domain/map-print.ts";
 import { storagePaths } from "../config.ts";
 import { mkdir, open, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -362,4 +363,60 @@ function screenshotPath(filename: string) {
   const safe = path.basename(filename);
   if (safe !== filename) throw new Error("Invalid screenshot filename.");
   return path.join(uploadDirectory(), safe);
+}
+
+/**
+ * The print grid of an image the caller can open (`null` grid when none is
+ * set) and whether the caller may change it: its uploader, an administrator,
+ * or the owner or an editor of a campaign that shows it.
+ */
+export function screenshotGrid(
+  database: DatabaseSync,
+  id: string,
+  userId: string,
+  admin: boolean,
+): { grid: MapGrid | null; canEdit: boolean } | null {
+  if (!screenshotFile(database, id, userId, admin)) return null;
+  const row = statement(
+    database,
+    `SELECT s.map_grid AS grid, (?=1 OR s.uploaded_by=? OR EXISTS (SELECT 1 FROM screenshot_references r JOIN campaigns c ON c.id=r.campaign_id LEFT JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=? WHERE r.screenshot_id=s.id AND (c.owner_id=? OR m.role='editor'))) AS canEdit FROM screenshots s WHERE s.id=?`,
+  ).get(admin ? 1 : 0, userId, userId, userId, id) as
+    { grid: string | null; canEdit: number } | undefined;
+  if (!row) return null;
+  let grid: MapGrid | null = null;
+  try {
+    grid = row.grid ? normalizeGrid(JSON.parse(row.grid)) : null;
+  } catch {
+    grid = null;
+  }
+  return { grid, canEdit: row.canEdit === 1 };
+}
+
+/** Sets or clears an image's print grid; false when the caller may not. */
+export function saveScreenshotGrid(
+  database: DatabaseSync,
+  id: string,
+  userId: string,
+  admin: boolean,
+  grid: MapGrid | null,
+): boolean {
+  const current = screenshotGrid(database, id, userId, admin);
+  if (!current?.canEdit) return false;
+  statement(database, "UPDATE screenshots SET map_grid=? WHERE id=?").run(
+    grid ? JSON.stringify(grid) : null,
+    id,
+  );
+  return true;
+}
+
+/** Records the grid of an imported map unless one was set before. */
+export function recordImportedMapGrid(
+  database: DatabaseSync,
+  id: string,
+  grid: MapGrid,
+): void {
+  statement(
+    database,
+    "UPDATE screenshots SET map_grid=? WHERE id=? AND map_grid IS NULL",
+  ).run(JSON.stringify(grid), id);
 }

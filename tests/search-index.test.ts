@@ -98,7 +98,7 @@ test("migration 4 maps existing search entries, removes duplicates and keeps res
           .prepare("SELECT MAX(version) AS version FROM schema_migrations")
           .get() as { version: number }
       ).version,
-      4,
+      migrations.at(-1)!.version,
     );
   } finally {
     database.close();

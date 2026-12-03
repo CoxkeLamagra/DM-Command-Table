@@ -6,6 +6,8 @@ import {
   deleteScreenshot,
   extractScreenshotIds,
   listScreenshots,
+  saveScreenshotGrid,
+  screenshotGrid,
 } from "../server/media/screenshots.ts";
 import {
   createTestDatabase,
@@ -77,5 +79,48 @@ test("image uploads reject SVG payloads disguised as PNG", async () => {
     ).count,
     0,
   );
+  database.close();
+});
+
+test("map print grids: members read them, owners and editors change them", () => {
+  const database = createTestDatabase();
+  const now = Date.now();
+  insertUsers(database, ["owner", "editor", "viewer", "stranger"]);
+  const campaign = createCampaignRepository(database).create("owner", {
+    name: "Campaign",
+  });
+  addCampaignMember(database, campaign.id, "editor", "editor", now);
+  addCampaignMember(database, campaign.id, "viewer", "viewer", now);
+  const id = crypto.randomUUID();
+  database
+    .prepare(
+      "INSERT INTO screenshots (id,filename,original_name,mime_type,size,uploaded_by,created_at) VALUES (?,?,?,?,?,?,?)",
+    )
+    .run(id, `${id}.webp`, "map.png", "image/webp", 10, "owner", now);
+  createContentRepository(database).createSession(campaign.id, "owner", {
+    title: "Map",
+    date: "",
+    status: "planned",
+    sortOrder: 0,
+    notes: `<img src="/api/screenshots/${id}">`,
+  });
+  const grid = { size: 100, offsetX: 5, offsetY: 0 };
+  assert.deepEqual(screenshotGrid(database, id, "viewer", false), {
+    grid: null,
+    canEdit: false,
+  });
+  assert.equal(screenshotGrid(database, id, "stranger", false), null);
+  assert.equal(saveScreenshotGrid(database, id, "viewer", false, grid), false);
+  assert.equal(
+    saveScreenshotGrid(database, id, "stranger", false, grid),
+    false,
+  );
+  assert.equal(saveScreenshotGrid(database, id, "editor", false, grid), true);
+  assert.deepEqual(screenshotGrid(database, id, "viewer", false), {
+    grid,
+    canEdit: false,
+  });
+  assert.equal(saveScreenshotGrid(database, id, "owner", false, null), true);
+  assert.equal(screenshotGrid(database, id, "owner", false)?.grid, null);
   database.close();
 });

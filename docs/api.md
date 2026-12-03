@@ -58,15 +58,16 @@ Prepared encounters are nested under Sessions; there is no top-level `C/encounte
 
 `GET /api/admin/catalogue-updates` requires a current administrator session and returns `{ available, supported, job }` for the local 5etools bestiary data and token checkouts. `supported` is false when the installed broker predates 5etools updates. `job` (defined as `CatalogueJob` in `domain/updates.ts`) holds the latest check or update, its log and, in `checked`, each checkout's last known state. `POST /api/admin/catalogue-updates` accepts only `{ "action": "check" }` or `{ "action": "update" }`, checks origin and administrator rights, records the request in the audit history and allows 30 requests per administrator/source per hour. A reachable broker returns 202; an unavailable or older broker returns 503. Paths, remotes and branches are never taken from the browser; other fields are rejected with 400. See [Updating the 5etools copy from Administration](debian-13-lxc.md#updating-the-5etools-copy-from-administration).
 
-| Method                   | Route                  | Purpose                                                                                |
-| ------------------------ | ---------------------- | -------------------------------------------------------------------------------------- |
-| GET                      | `/api/auth`            | Current user and registration/setup state                                              |
-| POST                     | `/api/auth`            | `action: login/register/logout`; production first registration requires bootstrapToken |
-| PATCH                    | `/api/account`         | Rename account or change password with currentPassword/newPassword                     |
-| GET, POST, PATCH, DELETE | `/api/admin`           | Administrator-only accounts, registration and server settings; DELETE uses query `id`  |
-| GET, POST                | `/api/screenshots`     | List accessible images or multipart upload                                             |
-| GET, DELETE              | `/api/screenshots/:id` | Read or authorized deletion of a local image                                           |
-| GET                      | `/api/health`          | Public readiness and version                                                           |
+| Method                   | Route                       | Purpose                                                                                                                                                             |
+| ------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET                      | `/api/auth`                 | Current user and registration/setup state                                                                                                                           |
+| POST                     | `/api/auth`                 | `action: login/register/logout`; production first registration requires bootstrapToken                                                                              |
+| PATCH                    | `/api/account`              | Rename account or change password with currentPassword/newPassword                                                                                                  |
+| GET, POST, PATCH, DELETE | `/api/admin`                | Administrator-only accounts, registration and server settings; DELETE uses query `id`                                                                               |
+| GET, POST                | `/api/screenshots`          | List accessible images or multipart upload                                                                                                                          |
+| GET, DELETE              | `/api/screenshots/:id`      | Read or authorized deletion of a local image                                                                                                                        |
+| GET, PUT                 | `/api/screenshots/:id/grid` | Map print grid `{ grid: { size, offsetX, offsetY } \| null, canEdit }` in image pixels; PUT `{ grid }` by the uploader, an administrator or a campaign owner/editor |
+| GET                      | `/api/health`               | Public readiness and version                                                                                                                                        |
 
 Typical errors are 400 for invalid input, 401 for missing/invalid authentication, 403 for forbidden operations or origin mismatch, 404 for missing resources, 409 for conflicting state, 413 for size/storage budgets and 429 for rate limits. Exact status and error text depend on the route. Do not expose cookies, passwords or bootstrap tokens in logs or exports.
 

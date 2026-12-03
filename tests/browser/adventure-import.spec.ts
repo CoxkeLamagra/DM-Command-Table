@@ -73,6 +73,55 @@ test("a new campaign is created from an adventure in the local 5etools copy", as
   await page.screenshot({
     path: process.env.ADVENTURE_SCREENSHOT ?? "test-results/adventure-maps.png",
   });
+
+  // Printing a map: the adventure's grid splits it into A4 sheets.
+  await page.locator('img[alt="Cave Map"]').first().click();
+  await page.getByRole("button", { name: "Print map on A4…" }).click();
+  const print = page.getByRole("dialog", { name: "Print map" });
+  await expect(print.getByText(/Grid: one square is 64 pixels/)).toBeVisible();
+  await expect(
+    print.getByText(/41 × 28 squares .*: 4 × 4 = 16 A4 sheets of 11 × 7/),
+  ).toBeVisible();
+  await expect(
+    print.getByRole("button", { name: "Print 16 sheets" }),
+  ).toBeVisible();
+  if (process.env.MAP_PRINT_SCREENSHOT) {
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: process.env.MAP_PRINT_SCREENSHOT });
+  }
+  // Adjusting the grid by hand: 10 squares across the 2560 px map.
+  await print.getByRole("button", { name: "Adjust grid" }).click();
+  await print.getByLabel("Squares across").fill("10");
+  await expect(print.getByLabel("Square size (pixels)")).toHaveValue("256");
+  await expect(
+    print.getByRole("button", { name: "Print 2 sheets" }),
+  ).toBeVisible();
+  if (process.env.MAP_PRINT_SCREENSHOT)
+    await page.screenshot({
+      path: process.env.MAP_PRINT_SCREENSHOT.replace(".png", "-adjust.png"),
+    });
+  await print.getByRole("button", { name: "Cancel" }).click();
+  await expect(
+    print.getByRole("button", { name: "Print 16 sheets" }),
+  ).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  const sheets = page.locator(".map-print-sheet");
+  await expect(sheets).toHaveCount(16);
+  await expect(sheets.first()).toContainText("A1");
+  await expect(sheets.first()).toContainText("sheet 1 of 16");
+  const box = (await sheets.first().boundingBox())!;
+  // Landscape needs the fewest sheets here: 297 × 210 mm at 96 dpi.
+  expect(Math.round(box.width)).toBe(1123);
+  expect(Math.round(box.height)).toBe(794);
+  if (process.env.MAP_PRINT_PDF)
+    await page.pdf({
+      path: process.env.MAP_PRINT_PDF,
+      preferCSSPageSize: true,
+    });
+  await page.emulateMedia({ media: "screen" });
+  await page.keyboard.press("Escape");
+  await expect(print).toBeHidden();
+
   await menu.getByRole("button", { name: "Story", exact: true }).click();
   await expect(page.getByText("Area 1: Entrance")).toHaveCount(0);
 });

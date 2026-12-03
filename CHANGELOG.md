@@ -2,6 +2,12 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.12.0 — 2026-12-03
+
+- **Map printing on A4**: click a map in the notes and choose **Print map on A4…** to print it at one grid square per 2.5 cm, split along the grid over as many A4 sheets as it needs. Each sheet is labelled (A1, B1, … A2), has trim marks on the outer grid lines and a 5 cm test bar; the dialog shows the split, picks portrait or landscape by the fewest sheets, and can add grid lines to the print. Print at 100% ("Actual size").
+- Maps imported with **From adventure** keep the square grid the 5etools data gives, so they print at the right scale straight away. For hex-grid, gridless and uploaded maps, set the grid in the print dialog with live grid lines over the map; campaign owners and editors can save it for everyone. Maps imported earlier get their grid when the adventure's maps are imported again.
+- **Existing servers need no manual step**: update from the Administration page as usual. Schema version 5 adds one column to the images table on start-up. One new API route (`/api/screenshots/:id/grid`); the update helpers and the Nginx site are unchanged, so no `install-gui-updater` run is needed. Campaign export packages do not carry map grids yet.
+
 ## 12.11.4 — 2026-12-03
 
 - **Maintenance (no change for users)**: the last four items of the codebase review. A new test reads every API address the interface calls and checks that the server has a route for it with the same method, and that every server route has a caller, so a renamed or removed route can no longer break a screen unnoticed. The Combat and Sessions screens are split into smaller parts (turn bar, initiative list, confirmation dialog, session card, templates dialog) with their state rules in plain modules covered by 14 new unit tests; keyboard shortcuts, instant updates and all screen behaviour are unchanged. Deleting a session template that fails now shows an error message instead of failing silently.

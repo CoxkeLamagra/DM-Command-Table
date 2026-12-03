@@ -3,6 +3,7 @@ export { richTextToPlainText } from "../../domain/rich-text-plain.ts";
 
 import { isLocalMediaUrl } from "@/domain/local-media";
 import { formatSelection, insertEditorNode } from "./editor-commands";
+import { MapPrintDialog } from "./map-print-dialog";
 
 import {
   useEffect,
@@ -19,6 +20,7 @@ import {
   List,
   ListOrdered,
   MessageSquareQuote,
+  Printer,
   RemoveFormatting,
   Underline,
 } from "lucide-react";
@@ -42,6 +44,9 @@ export function RichTextEditor({
   const editor = useRef<HTMLDivElement | null>(null);
   const savedSelection = useRef<Range | null>(null);
   const [color, setColor] = useState("#fbbf24");
+  // The stored image last clicked in the editor, offered for map printing.
+  const [selectedImage, setSelectedImage] = useState<PrintTarget | null>(null);
+  const [printing, setPrinting] = useState<PrintTarget | null>(null);
 
   useEffect(() => {
     const element = editor.current;
@@ -160,7 +165,25 @@ export function RichTextEditor({
         >
           <RemoveFormatting />
         </FormatButton>
+        {selectedImage && (
+          <button
+            type="button"
+            className="ml-auto flex h-8 items-center gap-1.5 rounded px-2 text-xs text-stone-300 hover:bg-white/5 hover:text-amber-200"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setPrinting(selectedImage)}
+          >
+            <Printer className="size-4" />
+            Print map on A4…
+          </button>
+        )}
       </div>
+      {printing && (
+        <MapPrintDialog
+          src={printing.src}
+          title={printing.title}
+          onClose={() => setPrinting(null)}
+        />
+      )}
       <div
         ref={editor}
         contentEditable
@@ -171,6 +194,13 @@ export function RichTextEditor({
         data-placeholder={placeholder ?? ""}
         className={`rich-text ${className} overflow-y-auto px-3 py-2 text-sm leading-7 text-stone-200 outline-none empty:before:pointer-events-none empty:before:text-stone-600 empty:before:content-[attr(data-placeholder)] [&_ol]:ml-6 [&_ol]:list-decimal [&_ul]:ml-6 [&_ul]:list-disc`}
         onInput={(event) => onChange(event.currentTarget.innerHTML)}
+        onClick={(event) =>
+          setSelectedImage(
+            event.target instanceof HTMLImageElement
+              ? printTarget(event.target)
+              : null,
+          )
+        }
         onKeyUp={rememberSelection}
         onMouseUp={rememberSelection}
         onSelect={rememberSelection}
@@ -245,26 +275,62 @@ export function RichTextContent({
     () => (hydrated ? sanitizeRichText(editableHtml(value)) : ""),
     [hydrated, value],
   );
+  const [printing, setPrinting] = useState<PrintTarget | null>(null);
   if (!html) return null;
+  // Expanding a stored image shows a "Print map" button right below it.
+  const toggle = (image: HTMLImageElement) => {
+    const expanded = image.classList.toggle("expanded");
+    const next = image.nextElementSibling;
+    if (next instanceof HTMLElement && next.dataset.printMap !== undefined)
+      next.remove();
+    const src = image.getAttribute("src") ?? "";
+    if (!expanded || !isLocalMediaUrl(src)) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.printMap = "";
+    button.className =
+      "mb-2 flex items-center gap-1 rounded-md border border-white/15 px-2 py-0.5 text-xs text-stone-300 hover:bg-white/10 hover:text-amber-200";
+    button.textContent = "Print map on A4…";
+    image.after(button);
+  };
+  const openPrint = (button: HTMLElement) => {
+    const image = button.previousElementSibling;
+    const target =
+      image instanceof HTMLImageElement ? printTarget(image) : null;
+    if (target) setPrinting(target);
+  };
   return (
-    <div
-      className={`rich-text text-sm leading-7 text-stone-300 [&_img]:my-2 [&_img]:max-h-48 [&_img]:max-w-full [&_img]:cursor-zoom-in [&_img]:rounded-lg [&_img]:object-contain [&_img.expanded]:max-h-[70vh] [&_img.expanded]:cursor-zoom-out [&_ol]:ml-6 [&_ol]:list-decimal [&_p+p]:mt-2 [&_ul]:ml-6 [&_ul]:list-disc ${className}`}
-      dangerouslySetInnerHTML={{ __html: html }}
-      onClick={(event) => {
-        const target = event.target;
-        if (target instanceof HTMLImageElement)
-          target.classList.toggle("expanded");
-      }}
-      onKeyDown={(event) => {
-        if (
-          (event.key === "Enter" || event.key === " ") &&
-          event.target instanceof HTMLImageElement
-        ) {
-          event.preventDefault();
-          event.target.classList.toggle("expanded");
-        }
-      }}
-    />
+    <>
+      {printing && (
+        <MapPrintDialog
+          src={printing.src}
+          title={printing.title}
+          onClose={() => setPrinting(null)}
+        />
+      )}
+      <div
+        className={`rich-text text-sm leading-7 text-stone-300 [&_img]:my-2 [&_img]:max-h-48 [&_img]:max-w-full [&_img]:cursor-zoom-in [&_img]:rounded-lg [&_img]:object-contain [&_img.expanded]:max-h-[70vh] [&_img.expanded]:cursor-zoom-out [&_ol]:ml-6 [&_ol]:list-decimal [&_p+p]:mt-2 [&_ul]:ml-6 [&_ul]:list-disc ${className}`}
+        dangerouslySetInnerHTML={{ __html: html }}
+        onClick={(event) => {
+          const target = event.target;
+          if (target instanceof HTMLImageElement) toggle(target);
+          else if (
+            target instanceof HTMLElement &&
+            target.dataset.printMap !== undefined
+          )
+            openPrint(target);
+        }}
+        onKeyDown={(event) => {
+          if (
+            (event.key === "Enter" || event.key === " ") &&
+            event.target instanceof HTMLImageElement
+          ) {
+            event.preventDefault();
+            toggle(event.target);
+          }
+        }}
+      />
+    </>
   );
 }
 
@@ -344,4 +410,15 @@ function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+
+type PrintTarget = { src: string; title: string };
+
+/** A stored image to print as a map, titled by its caption or alt text. */
+function printTarget(image: HTMLImageElement): PrintTarget | null {
+  const src = image.getAttribute("src") ?? "";
+  if (!isLocalMediaUrl(src)) return null;
+  const caption = image.closest("figure")?.querySelector("figcaption");
+  const alt = /^Screenshot\b/.test(image.alt) ? "" : image.alt;
+  return { src, title: (caption?.textContent || alt || "").trim() };
 }

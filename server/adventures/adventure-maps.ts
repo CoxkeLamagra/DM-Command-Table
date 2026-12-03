@@ -3,7 +3,16 @@ import {
   hasLocalCatalogueImage,
   readLocalCatalogueImage,
 } from "../bestiary/fiveetools-source.ts";
-import { saveImportedImage } from "../media/screenshots.ts";
+import sharp from "sharp";
+import {
+  gridFromEntry,
+  scaleGrid,
+  type MapGrid,
+} from "../../domain/map-print.ts";
+import {
+  recordImportedMapGrid,
+  saveImportedImage,
+} from "../media/screenshots.ts";
 
 /**
  * Copies the maps an adventure shows (image entries with imageType "map" or
@@ -11,7 +20,8 @@ import { saveImportedImage } from "../media/screenshots.ts";
  * so the campaign's notes can show them and campaign exports keep them.
  * Maps are shrunk to MAP_DIMENSION pixels on their longest side; identical
  * maps are stored once per account, so importing an adventure again reuses
- * them. Artwork and handouts are not copied.
+ * them. Artwork and handouts are not copied. A map's square grid, when the
+ * adventure gives one, is kept with the stored image for printing.
  */
 
 export type AdventureMapResult = {
@@ -48,7 +58,13 @@ export function mapPath(entry: unknown): string | null {
     : null;
 }
 
-export type AdventureMap = { path: string; title: string; player: boolean };
+export type AdventureMap = {
+  path: string;
+  title: string;
+  player: boolean;
+  /** Square grid in the pixels of `width`, when the adventure gives one. */
+  grid?: { grid: MapGrid; width: number };
+};
 
 /** Distinct maps in adventure entries, in reading order. */
 export function collectMapEntries(entries: unknown): AdventureMap[] {
@@ -59,12 +75,15 @@ export function collectMapEntries(entries: unknown): AdventureMap[] {
       for (const item of value) visit(item, depth + 1);
     } else if (isEntry(value)) {
       const path = mapPath(value);
-      if (path && !found.has(path))
+      if (path && !found.has(path)) {
+        const grid = gridFromEntry(value);
         found.set(path, {
           path,
           title: typeof value.title === "string" ? value.title.trim() : "",
           player: value.imageType === "mapPlayer",
+          ...(grid ? { grid } : {}),
         });
+      }
       for (const item of Object.values(value)) visit(item, depth + 1);
     }
   };
@@ -97,6 +116,7 @@ export async function storeAdventureMaps(
   userId: string,
   paths: string[],
   root?: string,
+  grids: ReadonlyMap<string, { grid: MapGrid; width: number }> = new Map(),
 ): Promise<AdventureMapResult> {
   const result: AdventureMapResult = {
     images: new Map(),
@@ -130,6 +150,18 @@ export async function storeAdventureMaps(
         { maxDimension: MAP_DIMENSION, limitInputPixels: 120_000_000 },
       );
       result.images.set(path, screenshot.url);
+      const known = grids.get(path);
+      if (known) {
+        const { width = 0, height = 0 } = await sharp(image.bytes, {
+          limitInputPixels: 120_000_000,
+        }).metadata();
+        const shrink = Math.min(1, MAP_DIMENSION / Math.max(width, height, 1));
+        const grid = scaleGrid(
+          known.grid,
+          Math.round(width * shrink) / known.width,
+        );
+        if (grid) recordImportedMapGrid(database, screenshot.id, grid);
+      }
       result.stored++;
     } catch (error) {
       result.failed++;

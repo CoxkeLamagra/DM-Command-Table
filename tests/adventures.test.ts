@@ -506,6 +506,23 @@ test("the API lists adventures and creates a campaign the caller owns", async ()
       )),
     );
     assert.equal(largest, MAP_DIMENSION);
+    // The adventure's square grid (150 px at scene scale 2) is kept for
+    // printing, scaled to the stored size (3000 → 2560 px); the player
+    // version gives none here.
+    const gridOf = (url: string | undefined) =>
+      (
+        database
+          .prepare("SELECT map_grid AS grid FROM screenshots WHERE id=?")
+          .get(url!.split("/").pop()!) as { grid: string | null }
+      ).grid;
+    assert.deepEqual(
+      JSON.parse(gridOf(storedMaps.images["adventure/TST/cave.webp"])!),
+      { size: 64, offsetX: 4.27, offsetY: 8.53 },
+    );
+    assert.equal(
+      gridOf(storedMaps.images["adventure/TST/cave-player.webp"]),
+      null,
+    );
     const withMaps = await call("POST", "adventures/TST/campaign", {
       maps: {
         ...storedMaps.images,
