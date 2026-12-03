@@ -2,6 +2,13 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.11.4 — 2026-12-03
+
+- **Maintenance (no change for users)**: the last four items of the codebase review. A new test reads every API address the interface calls and checks that the server has a route for it with the same method, and that every server route has a caller, so a renamed or removed route can no longer break a screen unnoticed. The Combat and Sessions screens are split into smaller parts (turn bar, initiative list, confirmation dialog, session card, templates dialog) with their state rules in plain modules covered by 14 new unit tests; keyboard shortcuts, instant updates and all screen behaviour are unchanged. Deleting a session template that fails now shows an error message instead of failing silently.
+- CI runs the checks and the browser tests in parallel, installs the browser while the application builds, caches it between runs and cancels superseded pull-request runs.
+- Minor dependency updates: React 19.3.1, Radix UI 1.8.1, lucide-react 1.81.0, Tailwind CSS 4.3.5, tailwind-merge 3.7.1, sanitize-html 2.18.2, zod 4.6.7, Prettier 3.10.1 and Playwright 1.65.1.
+- **Existing servers need no manual step**: update from the Administration page as usual. API routes, schema version 4, the update helpers and the Nginx site are unchanged; no `install-gui-updater` run is needed.
+
 ## 12.11.3 — 2026-12-03
 
 - **Maintenance (no change for users)**: the tooling is aligned on Node 24. TypeScript now checks against the Node 24 type definitions (`@types/node` 24.19, matching the lowest supported Node 24.19.0) instead of Node 22's. Development, CI and the Docker images use Node 24.22.3, the latest Node 24 security release. The GitHub workflows use `actions/checkout` v6.1.0 and `actions/setup-node` v6.5.0, which run on Node 24 instead of the deprecated Node 20 action runtime. Tests and the browser test server run TypeScript without `--experimental-strip-types`, because Node 24 strips types by default.
