@@ -1,3 +1,4 @@
+import type { CombatAction, ZeroHpPolicy } from "@/domain/combat";
 import type { Combat, PreparedEncounter } from "@/domain/types";
 import { requestJson, json } from "./transport";
 export async function getCombat(campaignId: string): Promise<Combat> {
@@ -41,8 +42,8 @@ export async function undoCombat(
 export async function commandCombat(
   campaignId: string,
   combat: Combat,
-  command: import("@/domain/combat").CombatAction,
-  zeroHpPolicy: import("@/domain/combat").ZeroHpPolicy = "skip-all",
+  command: CombatAction,
+  zeroHpPolicy: ZeroHpPolicy = "skip-all",
 ): Promise<Combat> {
   return (
     await requestJson<{ combat: Combat }>(
