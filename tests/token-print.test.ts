@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  combatTokenGroups,
+  creatureSize,
+  MAX_TOKENS,
+  monsterTokenUrl,
+  planTokenSheets,
+  TOKEN_PAGE,
+  tokenSquares,
+  tokenWidthMm,
+} from "../domain/token-print.ts";
+
+const image = "/api/screenshots/0a1b2c3d-0000-4000-8000-000000000001";
+
+test("creature size is read from the start of the Bestiary type", () => {
+  assert.equal(creatureSize("Large beast"), "Large");
+  assert.equal(creatureSize("medium/small humanoid (elf)"), "Medium");
+  assert.equal(creatureSize("Medium swarm of Tiny beasts"), "Medium");
+  assert.equal(creatureSize("Gargantuan dragon"), "Gargantuan");
+  assert.equal(creatureSize("beast"), null);
+  assert.equal(creatureSize(""), null);
+});
+
+test("tokens are 2.4 cm per square and scale by size only when asked", () => {
+  assert.equal(tokenWidthMm(1), 24);
+  assert.equal(tokenWidthMm(2), 49);
+  assert.equal(tokenSquares("Tiny beast", true), 1);
+  assert.equal(tokenSquares("Large giant", true), 2);
+  assert.equal(tokenSquares("Huge dragon", true), 3);
+  assert.equal(tokenSquares("Gargantuan dragon", true), 4);
+  assert.equal(tokenSquares("Gargantuan dragon", false), 1);
+  assert.equal(tokenSquares("Unknown", true), 1);
+});
+
+test("the token image comes from the token field or the legacy ability text", () => {
+  assert.equal(
+    monsterTokenUrl({ token: `<p><img src="${image}"></p>` }),
+    image,
+  );
+  assert.equal(
+    monsterTokenUrl({
+      abilities: `<img src="${image}" alt="Monster token">\nBite.`,
+    }),
+    image,
+  );
+  assert.equal(monsterTokenUrl({ token: "", abilities: "Bite." }), undefined);
+});
+
+test("one-square tokens fill a 7 × 11 sheet and copies are numbered", () => {
+  const per = TOKEN_PAGE.cols * TOKEN_PAGE.rows;
+  const sheets = planTokenSheets([
+    { key: "goblin", squares: 1, count: per },
+    { key: "wolf", squares: 1, count: 3 },
+  ]);
+  assert.equal(sheets.length, 2);
+  assert.equal(sheets[0].tokens.length, per);
+  assert.deepEqual(
+    sheets[1].tokens.map(({ key, copy, column, row }) => [
+      key,
+      copy,
+      column,
+      row,
+    ]),
+    [
+      ["wolf", 1, 0, 0],
+      ["wolf", 2, 1, 0],
+      ["wolf", 3, 2, 0],
+    ],
+  );
+  assert.deepEqual(
+    sheets[0].tokens.slice(0, 2).map(({ copy }) => copy),
+    [1, 2],
+  );
+});
+
+test("larger tokens go first and small ones fill the gaps", () => {
+  const [sheet, ...rest] = planTokenSheets([
+    { key: "goblin", squares: 1, count: 2 },
+    { key: "ogre", squares: 2, count: 3 },
+  ]);
+  assert.equal(rest.length, 0);
+  assert.deepEqual(
+    sheet.tokens.map(({ key, column, row }) => [key, column, row]),
+    [
+      ["ogre", 0, 0],
+      ["ogre", 2, 0],
+      ["ogre", 4, 0],
+      ["goblin", 6, 0],
+      ["goblin", 6, 1],
+    ],
+  );
+});
+
+test("counts are clamped and the total is capped", () => {
+  assert.deepEqual(planTokenSheets([{ key: "x", squares: 1, count: 0 }]), []);
+  assert.deepEqual(planTokenSheets([{ key: "x", squares: 1, count: -3 }]), []);
+  const many = planTokenSheets(
+    Array.from({ length: 10 }, (_, index) => ({
+      key: `m${index}`,
+      squares: 1,
+      count: 1000,
+    })),
+  );
+  const total = many.reduce((sum, sheet) => sum + sheet.tokens.length, 0);
+  assert.equal(total, MAX_TOKENS);
+  // Seven columns hold two 3 × 3 tokens side by side; the third goes below.
+  const [huge] = planTokenSheets([{ key: "h", squares: 3, count: 3 }]);
+  assert.deepEqual(
+    huge.tokens.map(({ column, row }) => [column, row]),
+    [
+      [0, 0],
+      [3, 0],
+      [0, 3],
+    ],
+  );
+});
+
+test("combat tokens group by Bestiary monster and skip players", () => {
+  const snapshot = {
+    name: "Goblin",
+    type: "Small humanoid",
+    token: `<img src="${image}">`,
+    abilities: "",
+  };
+  const groups = combatTokenGroups([
+    { kind: "player", monsterId: null, name: "Aria" },
+    { kind: "monster", monsterId: "g", name: "Goblin 1", snapshot },
+    { kind: "monster", monsterId: "g", name: "Goblin 2", snapshot },
+    { kind: "npc", monsterId: null, name: "Captain", snapshot: null },
+  ]);
+  assert.deepEqual(groups, [
+    {
+      key: "monster:g",
+      monsterId: "g",
+      name: "Goblin",
+      type: "Small humanoid",
+      tokenUrl: image,
+      count: 2,
+    },
+    {
+      key: "name:captain",
+      monsterId: null,
+      name: "Captain",
+      type: "",
+      tokenUrl: undefined,
+      count: 1,
+    },
+  ]);
+});

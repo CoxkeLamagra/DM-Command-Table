@@ -122,6 +122,54 @@ test("a new campaign is created from an adventure in the local 5etools copy", as
   await page.keyboard.press("Escape");
   await expect(print).toBeHidden();
 
+  // Printing tokens: pick monsters in the Bestiary and set how many of each.
+  await menu.getByRole("button", { name: "Bestiary", exact: true }).click();
+  await page.getByLabel("Select Offline drake").check();
+  await page.getByLabel("Select Offline wyrmling").check();
+  await page.getByRole("button", { name: "Print tokens (2)" }).click();
+  const tokens = page.getByRole("dialog", { name: "Print monster tokens" });
+  await expect(
+    tokens.getByText(/Large · 4,9 cm \(2 × 2 squares\)/),
+  ).toBeVisible();
+  await expect(
+    tokens.getByText(/Small · 2,4 cm · no token image/),
+  ).toBeVisible();
+  await tokens.getByLabel("Copies of Offline wyrmling").fill("12");
+  await tokens.getByRole("button", { name: "One more Offline drake" }).click();
+  await expect(tokens.getByText("14 tokens on 1 A4 sheet.")).toBeVisible();
+  await tokens.getByLabel(/Size by creature size/).uncheck();
+  await tokens.getByLabel(/Number the copies/).check();
+  await expect(tokens.getByText("14 tokens on 1 A4 sheet.")).toBeVisible();
+  await tokens.getByLabel(/Size by creature size/).check();
+  await page.emulateMedia({ media: "print" });
+  const tokenSheet = page.locator(".token-print-sheets .map-print-sheet");
+  await expect(tokenSheet).toHaveCount(1);
+  await expect(page.locator(".map-print-sheets")).toBeHidden();
+  const sheetBox = (await tokenSheet.boundingBox())!;
+  expect(Math.round(sheetBox.width)).toBe(794);
+  expect(Math.round(sheetBox.height)).toBe(1123);
+  const drake = page.locator('.token-print-token[data-token="Offline drake"]');
+  const wyrmling = page.locator(
+    '.token-print-token[data-token="Offline wyrmling"]',
+  );
+  await expect(drake).toHaveCount(2);
+  await expect(wyrmling).toHaveCount(12);
+  await expect(drake.first().locator("img")).toHaveJSProperty("complete", true);
+  // 24 mm and 49 mm at 96 dpi.
+  expect(Math.round((await wyrmling.first().boundingBox())!.width)).toBe(91);
+  expect(Math.round((await drake.first().boundingBox())!.width)).toBe(185);
+  await expect(wyrmling.last()).toContainText("12");
+  if (process.env.TOKEN_PRINT_PDF)
+    await page.pdf({
+      path: process.env.TOKEN_PRINT_PDF,
+      preferCSSPageSize: true,
+    });
+  await page.emulateMedia({ media: "screen" });
+  if (process.env.TOKEN_PRINT_SCREENSHOT)
+    await page.screenshot({ path: process.env.TOKEN_PRINT_SCREENSHOT });
+  await page.keyboard.press("Escape");
+  await expect(tokens).toBeHidden();
+
   await menu.getByRole("button", { name: "Story", exact: true }).click();
   await expect(page.getByText("Area 1: Entrance")).toHaveCount(0);
 });

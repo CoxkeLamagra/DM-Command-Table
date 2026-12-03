@@ -4,6 +4,7 @@
       "name": "Offline drake",
       "source": "LOCAL",
       "hasToken": true,
+      "size": ["L"],
       "type": "dragon",
       "ac": [16],
       "hp": {
@@ -38,6 +39,7 @@
           }
         }
       },
+      "size": ["S"],
       "cr": "1"
     },
     {

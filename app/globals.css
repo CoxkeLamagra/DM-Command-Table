@@ -238,3 +238,65 @@ body {
     #000 80% 100%
   );
 }
+
+/* Monster token printing (features/bestiary/token-print-dialog.tsx): while
+   the dialog is open only its A4 sheets are printed, at their true size. The
+   sheets reuse the map sheet, label and scale bar styles above. */
+.token-print-sheets {
+  display: none;
+}
+@media print {
+  body.printing-tokens > :not(.token-print-sheets) {
+    display: none !important;
+  }
+  body.printing-tokens {
+    background: #fff !important;
+  }
+  body.printing-tokens .token-print-sheets {
+    display: block;
+  }
+}
+.token-print-token {
+  position: absolute;
+  box-sizing: border-box;
+}
+.token-print-token > img {
+  display: block;
+  max-width: none;
+}
+/* Cut lines sit half a millimetre outside the token, on the square's edge. */
+.token-print-cut::before {
+  content: "";
+  position: absolute;
+  inset: -0.5mm;
+  border: 0.1mm dashed #999;
+}
+.token-print-blank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  border: 0.4mm solid currentColor;
+  padding: 1mm;
+  text-align: center;
+  font:
+    600 7pt/1.1 system-ui,
+    sans-serif;
+  word-break: break-word;
+}
+.token-print-number {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 1.5em;
+  padding: 0 0.2em;
+  border: 0.2mm solid #000;
+  border-radius: 9999px;
+  background: #fff;
+  color: #000;
+  text-align: center;
+  font:
+    700 1em/1.4 system-ui,
+    sans-serif;
+}
