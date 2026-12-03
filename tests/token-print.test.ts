@@ -8,6 +8,9 @@ import {
   planTokenSheets,
   preparedTokenGroups,
   TOKEN_PAGE,
+  TOKEN_GAP_MM,
+  TOKEN_PAGE as PAGE,
+  tokenBox,
   tokenSquares,
   tokenWidthMm,
 } from "../domain/token-print.ts";
@@ -202,4 +205,28 @@ test("session tokens take the most of each monster in any one encounter", () => 
       count: 1,
     },
   ]);
+});
+
+test("tokens print 24 mm wide with 3 mm of white space between them", () => {
+  assert.equal(PAGE.cols * PAGE.rows, 70);
+  const first = tokenBox({ column: 0, row: 0, squares: 1 });
+  const next = tokenBox({ column: 1, row: 0, squares: 1 });
+  const below = tokenBox({ column: 0, row: 1, squares: 1 });
+  assert.equal(first.size, 24);
+  assert.equal(next.left - (first.left + first.size), TOKEN_GAP_MM);
+  assert.equal(below.top - (first.top + first.size), TOKEN_GAP_MM);
+  // The token area is centred and stays inside the A4 sheet.
+  const last = tokenBox({
+    column: PAGE.cols - 1,
+    row: PAGE.rows - 1,
+    squares: 1,
+  });
+  assert.equal(first.left, PAGE.width - (last.left + last.size));
+  assert.equal(first.top, PAGE.height - (last.top + last.size));
+  assert.ok(first.left >= 10 && first.top >= 10);
+  // A Large token beside a small one still keeps at least the gap.
+  const large = tokenBox({ column: 0, row: 0, squares: 2 });
+  const beside = tokenBox({ column: 2, row: 0, squares: 1 });
+  assert.equal(large.size, 49);
+  assert.ok(beside.left - (large.left + large.size) >= TOKEN_GAP_MM);
 });

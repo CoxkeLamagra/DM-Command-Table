@@ -22,7 +22,7 @@ test("map and token sheets share the A4 page and the 25 mm square", () => {
   assert.deepEqual(A4.landscape, { width: 297, height: 210 });
   assert.equal(TOKEN_PAGE.width, A4.portrait.width);
   assert.equal(TOKEN_PAGE.height, A4.portrait.height);
-  // 7 × 11 token squares and 8 × 11 map squares, centred.
+  // Squares centred on the page.
   assert.deepEqual(gridOrigin(A4.portrait, 7, 11), { left: 17.5, top: 11 });
   assert.deepEqual(gridOrigin(A4.portrait, 8, 11), { left: 5, top: 11 });
   assert.deepEqual(gridOrigin(A4.landscape, 11, 7), { left: 11, top: 17.5 });
