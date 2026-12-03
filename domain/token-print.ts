@@ -60,8 +60,43 @@ export function monsterTokenUrl(monster: {
   );
 }
 
-/** A4 portrait, 7 × 11 squares of 25 mm (175 × 275 mm) centred. */
-export const TOKEN_PAGE = { ...A4.portrait, cols: 7, rows: 11 } as const;
+/** White space left between neighbouring tokens, to cut them apart. */
+export const TOKEN_GAP_MM = 3;
+/** Distance from one token to the next: a one-square token plus the gap. */
+export const TOKEN_PITCH_MM = TOKEN_MM + TOKEN_GAP_MM;
+
+/**
+ * A4 portrait with 7 × 10 token cells of 27 mm (186 × 267 mm of tokens)
+ * centred, so 70 one-square tokens fit a sheet with 3 mm between them.
+ */
+export const TOKEN_PAGE = { ...A4.portrait, cols: 7, rows: 10 } as const;
+
+/** Top-left corner of the token area on a sheet. */
+export const TOKEN_ORIGIN = {
+  left:
+    (TOKEN_PAGE.width - (TOKEN_PAGE.cols * TOKEN_PITCH_MM - TOKEN_GAP_MM)) / 2,
+  top:
+    (TOKEN_PAGE.height - (TOKEN_PAGE.rows * TOKEN_PITCH_MM - TOKEN_GAP_MM)) / 2,
+};
+
+/**
+ * Where a placed token prints, in millimetres from the sheet's top-left
+ * corner. A token covering n cells is centred in their n × 27 − 3 mm, so
+ * larger tokens also keep at least the gap to their neighbours.
+ */
+export function tokenBox(token: {
+  column: number;
+  row: number;
+  squares: number;
+}) {
+  const size = tokenWidthMm(token.squares);
+  const inset = (token.squares * TOKEN_PITCH_MM - TOKEN_GAP_MM - size) / 2;
+  return {
+    left: TOKEN_ORIGIN.left + token.column * TOKEN_PITCH_MM + inset,
+    top: TOKEN_ORIGIN.top + token.row * TOKEN_PITCH_MM + inset,
+    size,
+  };
+}
 
 export type TokenRequest = {
   key: string;

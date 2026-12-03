@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { cm, gridOrigin, mm, sheetCount, SQUARE_MM } from "@/domain/print-page";
+import { cm, mm, sheetCount, SQUARE_MM } from "@/domain/print-page";
 import {
   clampTokenCount,
   creatureSize,
@@ -20,7 +20,11 @@ import {
   MAX_TOKENS,
   planTokenSheets,
   TOKEN_MM,
+  TOKEN_GAP_MM,
+  TOKEN_ORIGIN,
   TOKEN_PAGE,
+  TOKEN_PITCH_MM,
+  tokenBox,
   tokenSquares,
   tokenWidthMm,
   type TokenSheet,
@@ -299,9 +303,8 @@ function TokenSheets({
   numbered: boolean;
   cutLines: boolean;
 }) {
-  const { width, height, cols, rows } = TOKEN_PAGE;
-  const { left, top } = gridOrigin(TOKEN_PAGE, cols, rows);
-  const inset = (SQUARE_MM - TOKEN_MM) / 2;
+  const { width, height, rows } = TOKEN_PAGE;
+  const { left, top } = TOKEN_ORIGIN;
   return (
     <PrintSheets className="token-print-sheets" orientation="portrait">
       {sheets.map((sheet, index) => (
@@ -316,7 +319,7 @@ function TokenSheets({
           {sheet.tokens.map((token) => {
             const source = sources.get(token.key);
             if (!source) return null;
-            const size = tokenWidthMm(token.squares);
+            const box = tokenBox(token);
             const name = source.name || "Monster";
             return (
               <div
@@ -324,10 +327,10 @@ function TokenSheets({
                 className={`token-print-token${cutLines ? " token-print-cut" : ""}`}
                 data-token={name}
                 style={{
-                  left: mm(left + token.column * SQUARE_MM + inset),
-                  top: mm(top + token.row * SQUARE_MM + inset),
-                  width: mm(size),
-                  height: mm(size),
+                  left: mm(box.left),
+                  top: mm(box.top),
+                  width: mm(box.size),
+                  height: mm(box.size),
                 }}
               >
                 <TokenFace
@@ -345,7 +348,10 @@ function TokenSheets({
               </div>
             );
           })}
-          <ScaleBar left={left + 5} top={top + rows * SQUARE_MM + 3} />
+          <ScaleBar
+            left={left + 5}
+            top={top + rows * TOKEN_PITCH_MM - TOKEN_GAP_MM + 4}
+          />
         </PrintSheet>
       ))}
     </PrintSheets>

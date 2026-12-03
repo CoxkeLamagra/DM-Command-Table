@@ -2,6 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.13.4 — 2026-12-03
+
+- **Space between printed tokens**: tokens on the A4 token sheets now have 3 mm of white space between them, so they are easier to cut out. Tokens are still 2.4 × 2.4 cm (Large 4.9 cm and so on); a sheet now holds 70 one-square tokens instead of 77. The dashed cut lines sit just outside each token.
+- **Existing servers need no manual step**: update from the Administration page as usual. No new API route, no schema change.
+
 ## 12.13.3 — 2026-12-03
 
 - **Maintenance (no change for users)**: the map and token print views now share their page measures, sheet layout, 5 cm test bar and print styles, and the Bestiary, Combat and Sessions token prints load their monsters through one helper. Prints look and measure the same as before.
