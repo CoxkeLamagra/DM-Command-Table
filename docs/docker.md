@@ -11,7 +11,7 @@ docker build -t dm-command-table:12.11.2 .
 docker save -o dm-command-table-12.11.2.tar dm-command-table:12.11.2
 ```
 
-Alternatively, build from an already prepared self-contained runtime without invoking a package manager. Load the approved Node base image locally first (`node:24.21.0-bookworm-slim`), then use the runtime directory as the entire build context:
+Alternatively, build from an already prepared self-contained runtime without invoking a package manager. Load the approved Node base image locally first (`node:24.22.3-bookworm-slim`), then use the runtime directory as the entire build context:
 
 ```sh
 pnpm package:runtime

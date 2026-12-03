@@ -118,7 +118,7 @@ function fixture(
   );
   stub(
     "curl",
-    `const fs=require('node:fs');const root=process.env.DMCT_FIXTURE_ROOT,current=fs.realpathSync(root+'/base/current');const v=JSON.parse(fs.readFileSync(current+'/runtime-manifest.json','utf8')).applicationVersion;const candidate=current!==root+'/base/releases/old';if(process.env.DMCT_FIXTURE_MODE.startsWith('schema-upgrade')&&candidate){const r=require('node:child_process').spawnSync(process.execPath,['--experimental-strip-types','--no-warnings',root+'/lib/fixture-health.mjs',v],{env:process.env,encoding:'utf8'});process.stdout.write(r.stdout);process.exit(r.status??1);}console.log(JSON.stringify({status:'ready',version:process.env.DMCT_FIXTURE_MODE==='rollback'&&candidate?'wrong-version':v}));`,
+    `const fs=require('node:fs');const root=process.env.DMCT_FIXTURE_ROOT,current=fs.realpathSync(root+'/base/current');const v=JSON.parse(fs.readFileSync(current+'/runtime-manifest.json','utf8')).applicationVersion;const candidate=current!==root+'/base/releases/old';if(process.env.DMCT_FIXTURE_MODE.startsWith('schema-upgrade')&&candidate){const r=require('node:child_process').spawnSync(process.execPath,['--no-warnings',root+'/lib/fixture-health.mjs',v],{env:process.env,encoding:'utf8'});process.stdout.write(r.stdout);process.exit(r.status??1);}console.log(JSON.stringify({status:'ready',version:process.env.DMCT_FIXTURE_MODE==='rollback'&&candidate?'wrong-version':v}));`,
   );
   // The candidate's first health request opens the live database through the
   // same startup path as app/api/health (openDatabase runs pending migrations)

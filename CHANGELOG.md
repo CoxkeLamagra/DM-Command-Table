@@ -2,6 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.11.3 — 2026-12-03
+
+- **Maintenance (no change for users)**: the tooling is aligned on Node 24. TypeScript now checks against the Node 24 type definitions (`@types/node` 24.19, matching the lowest supported Node 24.19.0) instead of Node 22's. Development, CI and the Docker images use Node 24.22.3, the latest Node 24 security release. The GitHub workflows use `actions/checkout` v6.1.0 and `actions/setup-node` v6.5.0, which run on Node 24 instead of the deprecated Node 20 action runtime. Tests and the browser test server run TypeScript without `--experimental-strip-types`, because Node 24 strips types by default.
+- **Existing Debian servers need no manual step**: the supported range stays Node 24.19.0 to 24.x, so GUI updates keep working on the Node 24 already installed, and no `install-gui-updater` run or Nginx change is needed. The GUI updater does not update Node itself; to pick up Node security fixes, run `apt-get update && apt-get install --only-upgrade nodejs` and `systemctl restart dm-command-table` as root when convenient. API routes, schema version 4 and the update helpers are unchanged.
+
 ## 12.11.2 — 2026-12-02
 
 - **Maintenance (no change for users)**: the maintenance scripts and the Debian update helpers (`scripts/`, `deploy/debian-13/*.mjs`) are now type-checked by `pnpm typecheck`, which `pnpm verify` runs. The 182 type errors this found are fixed with type annotations only, so the update helpers behave exactly as before and **no `install-gui-updater` run is needed**.
