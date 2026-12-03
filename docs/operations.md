@@ -168,7 +168,7 @@ The [complete Debian 13 installer](debian-13-lxc.md#recommended-complete-install
 
 ## Clean builds
 
-Use Node 24 (24.19.0 or newer; `.node-version` pins 24.21.0) and pnpm 11.25.0. `pnpm clean` removes generated build/test output and TypeScript caches without deleting source, environment files, application data or dependencies. Follow with `pnpm install --frozen-lockfile`, `pnpm verify`, browser regressions and `pnpm package:runtime`. Formatting and lint ignore generated output, so a previously packaged runtime never becomes part of source verification. The server and storage/backup/maintenance commands all use `scripts/storage-config.mjs`; exported absolute paths avoid working-directory ambiguity.
+Use Node 24 (24.19.0 or newer; `.node-version` pins 24.22.3) and pnpm 11.25.0. `pnpm clean` removes generated build/test output and TypeScript caches without deleting source, environment files, application data or dependencies. Follow with `pnpm install --frozen-lockfile`, `pnpm verify`, browser regressions and `pnpm package:runtime`. Formatting and lint ignore generated output, so a previously packaged runtime never becomes part of source verification. The server and storage/backup/maintenance commands all use `scripts/storage-config.mjs`; exported absolute paths avoid working-directory ambiguity.
 
 ## Visual monster stat blocks
 

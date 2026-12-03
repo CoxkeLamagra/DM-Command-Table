@@ -217,7 +217,6 @@ test("full monster lists reject repeated shared payloads under constrained heaps
     [
       "--max-old-space-size=128",
       "--max-semi-space-size=16",
-      "--experimental-strip-types",
       "--input-type=module",
       "-e",
       code,
@@ -254,7 +253,6 @@ test("owned-campaign hostile JSON rejects safely under a constrained heap and va
     [
       "--max-old-space-size=128",
       "--max-semi-space-size=16",
-      "--experimental-strip-types",
       "--input-type=module",
       "-e",
       code,

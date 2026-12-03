@@ -1,4 +1,4 @@
-FROM node:24.21.0-bookworm-slim AS dependencies
+FROM node:24.22.3-bookworm-slim AS dependencies
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm install -g corepack@0.34.6 && corepack enable
@@ -10,7 +10,7 @@ FROM dependencies AS builder
 COPY . .
 RUN pnpm rebuild sharp && pnpm build && node scripts/package-runtime.mjs /runtime
 
-FROM node:24.21.0-bookworm-slim AS runner
+FROM node:24.22.3-bookworm-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0 NEXT_TELEMETRY_DISABLED=1
 ENV DM_COMMAND_TABLE_DB_PATH=/data/dm-command-table.sqlite DM_COMMAND_TABLE_UPLOAD_PATH=/data/uploads

@@ -85,7 +85,6 @@ test("oversized raw/package exports reject within a constrained heap before mate
       [
         "--max-old-space-size=128",
         "--max-semi-space-size=16",
-        "--experimental-strip-types",
         "--input-type=module",
         "-e",
         code,

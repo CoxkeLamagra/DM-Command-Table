@@ -11,7 +11,7 @@ export default defineConfig({
       : undefined,
   },
   webServer: {
-    command: "node --experimental-strip-types scripts/browser-test-server.mjs",
+    command: "node scripts/browser-test-server.mjs",
     url: "http://127.0.0.1:3100/api/health",
     reuseExistingServer: false,
     timeout: 60_000,
