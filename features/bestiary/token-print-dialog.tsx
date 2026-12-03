@@ -44,10 +44,13 @@ const cm = (mm: number) => String(mm / 10).replace(".", ",");
  */
 export function TokenPrintDialog({
   load,
+  hint,
   onClose,
 }: {
   /** The monsters to offer, with a starting count for each. */
   load: () => Promise<TokenSource[]>;
+  /** How the starting counts were chosen, shown above the list. */
+  hint?: string;
   onClose: () => void;
 }) {
   const [sources, setSources] = useState<TokenSource[] | null>(null);
@@ -132,8 +135,13 @@ export function TokenPrintDialog({
           <p className="text-sm text-red-300">{error}</p>
         ) : !sources ? (
           <p className="text-sm text-stone-400">Loading the tokens…</p>
+        ) : !sources.length ? (
+          <p className="text-sm text-stone-400">
+            There are no monsters to print tokens of.
+          </p>
         ) : (
           <>
+            {hint && <p className="text-xs text-stone-400">{hint}</p>}
             <ul
               aria-label="Tokens to print"
               className="divide-y divide-white/5 rounded-lg border border-white/10"

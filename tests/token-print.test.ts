@@ -6,6 +6,7 @@ import {
   MAX_TOKENS,
   monsterTokenUrl,
   planTokenSheets,
+  preparedTokenGroups,
   TOKEN_PAGE,
   tokenSquares,
   tokenWidthMm,
@@ -144,6 +145,60 @@ test("combat tokens group by Bestiary monster and skip players", () => {
       name: "Captain",
       type: "",
       tokenUrl: undefined,
+      count: 1,
+    },
+  ]);
+});
+
+test("session tokens take the most of each monster in any one encounter", () => {
+  const bestiary = [
+    { id: "g", name: "Goblin", type: "Small humanoid" },
+    { id: "o", name: "Ogre", type: "Large giant" },
+  ];
+  const groups = preparedTokenGroups(
+    [
+      {
+        monsters: [
+          { monsterId: "g", quantity: 4 },
+          { monsterId: "missing", quantity: 2 },
+        ],
+      },
+      {
+        monsters: [
+          { monsterId: "g", quantity: 2 },
+          { monsterId: "o", quantity: 1 },
+        ],
+        combatants: [
+          { kind: "monster", name: "goblin" },
+          { kind: "monster", name: "Goblin" },
+          { kind: "monster", name: "Goblin" },
+          { kind: "player", name: "Aria" },
+          { kind: "npc", name: "Captain" },
+        ],
+      },
+    ],
+    bestiary,
+  );
+  assert.deepEqual(groups, [
+    {
+      key: "monster:g",
+      monsterId: "g",
+      name: "Goblin",
+      type: "Small humanoid",
+      count: 5,
+    },
+    {
+      key: "monster:o",
+      monsterId: "o",
+      name: "Ogre",
+      type: "Large giant",
+      count: 1,
+    },
+    {
+      key: "name:captain",
+      monsterId: null,
+      name: "Captain",
+      type: "",
       count: 1,
     },
   ]);

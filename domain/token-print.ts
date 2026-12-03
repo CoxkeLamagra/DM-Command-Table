@@ -212,3 +212,71 @@ export function combatTokenGroups(
   }
   return [...groups.values()];
 }
+
+/**
+ * The monsters of a session's prepared encounters. Tokens can be reused from
+ * one fight to the next, so each monster gets as many copies as the most it
+ * appears in any single encounter. Customised monsters (copied out of the
+ * Bestiary into an encounter) are matched back to a Bestiary monster by
+ * name, so they keep their token; other non-player combatants go by name.
+ */
+export function preparedTokenGroups(
+  encounters: Array<{
+    monsters: Array<{ monsterId: string; quantity: number }>;
+    combatants?: Array<{ kind: string; name: string }>;
+  }>,
+  bestiary: Array<{ id: string; name: string; type: string }>,
+) {
+  const byId = new Map(bestiary.map((monster) => [monster.id, monster]));
+  const byName = new Map(
+    bestiary.map((monster) => [monster.name.trim().toLowerCase(), monster]),
+  );
+  const groups = new Map<
+    string,
+    {
+      key: string;
+      monsterId: string | null;
+      name: string;
+      type: string;
+      count: number;
+    }
+  >();
+  for (const encounter of encounters) {
+    const counts = new Map<string, number>();
+    const add = (
+      key: string,
+      monsterId: string | null,
+      name: string,
+      type: string,
+      quantity: number,
+    ) => {
+      counts.set(key, (counts.get(key) ?? 0) + quantity);
+      if (!groups.has(key))
+        groups.set(key, { key, monsterId, name, type, count: 0 });
+    };
+    for (const entry of encounter.monsters) {
+      const monster = byId.get(entry.monsterId);
+      if (!monster || entry.quantity <= 0) continue;
+      add(
+        `monster:${monster.id}`,
+        monster.id,
+        monster.name,
+        monster.type,
+        entry.quantity,
+      );
+    }
+    for (const combatant of encounter.combatants ?? []) {
+      if (combatant.kind === "player") continue;
+      const name = combatant.name.trim();
+      const monster = byName.get(name.toLowerCase());
+      if (monster)
+        add(`monster:${monster.id}`, monster.id, monster.name, monster.type, 1);
+      else if (name) add(`name:${name.toLowerCase()}`, null, name, "", 1);
+    }
+    for (const [key, count] of counts) {
+      const group = groups.get(key)!;
+      group.count = Math.max(group.count, count);
+    }
+  }
+  return [...groups.values()];
+}

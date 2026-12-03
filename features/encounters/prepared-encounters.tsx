@@ -9,6 +9,7 @@ import {
   Pencil,
   Play,
   Plus,
+  Printer,
   Save,
   Trash2,
 } from "lucide-react";
@@ -18,10 +19,13 @@ import { Input } from "@/components/ui/input";
 import { CombatantPicker } from "../shared/combatant-picker";
 import { EncounterSummary } from "./encounter-summary";
 import { RichTextContent, RichTextEditor } from "../rich-text/rich-text";
-import { uploadScreenshot } from "../shared/api";
+import { getMonster, uploadScreenshot } from "../shared/api";
 import { LoadPreview } from "./load-preview";
 import { PreparedCombatantEditor } from "./prepared-combatant-editor";
 import { usePreparedEncounters } from "./use-prepared-encounters";
+import { useState } from "react";
+import { TokenPrintDialog } from "../bestiary/token-print-dialog";
+import { monsterTokenUrl, preparedTokenGroups } from "@/domain/token-print";
 import type { PreparedEncountersProps } from "./prepared-types";
 export function PreparedEncounters(props: PreparedEncountersProps) {
   const { editable, savingSession = false } = props;
@@ -61,9 +65,35 @@ export function PreparedEncounters(props: PreparedEncountersProps) {
     setPreview,
     loadInCombat,
   } = usePreparedEncounters(props);
+  const [printingTokens, setPrintingTokens] = useState(false);
+  const hasMonsters = items.some(
+    ({ monsters: entries, combatants }) =>
+      entries.length > 0 ||
+      (combatants ?? []).some(({ kind }) => kind !== "player"),
+  );
   return (
     <div className="mt-5 border-t border-white/10 pt-4">
       {recovery.banner}
+      {printingTokens && (
+        <TokenPrintDialog
+          hint="Each monster starts at the most it appears in any one encounter, since tokens can be reused from fight to fight. Change the counts as needed."
+          load={() =>
+            Promise.all(
+              preparedTokenGroups(items, monsters).map(async (group) => {
+                if (!group.monsterId) return group;
+                const monster = await getMonster(
+                  props.campaignId,
+                  group.monsterId,
+                ).catch(() => null);
+                return monster
+                  ? { ...group, tokenUrl: monsterTokenUrl(monster) }
+                  : group;
+              }),
+            )
+          }
+          onClose={() => setPrintingTokens(false)}
+        />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
@@ -79,6 +109,16 @@ export function PreparedEncounters(props: PreparedEncountersProps) {
           Prepared encounters ({items.length})
         </button>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {hasMonsters && (
+            <Button
+              size="sm"
+              variant="outline"
+              title="Print the monster tokens of all this session's prepared encounters on A4"
+              onClick={() => setPrintingTokens(true)}
+            >
+              <Printer /> Print tokens
+            </Button>
+          )}
           {items.length > 0 && (
             <Button
               size="sm"
