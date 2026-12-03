@@ -37,7 +37,9 @@ test("the local 5etools copy is the default source and imports work with externa
     }),
   ).toBeVisible();
   await dialog.getByPlaceholder("Type at least two characters…").fill("drake");
-  await expect(dialog.getByText(/CR 3 · dragon · AC 16 · HP 42/)).toBeVisible();
+  await expect(
+    dialog.getByText(/CR 3 · Large dragon · AC 16 · HP 42/),
+  ).toBeVisible();
   await dialog.getByText("View stat block for Offline drake").click();
   const preview = dialog.getByRole("img", { name: "Offline drake token" });
   await expect(preview).toBeVisible();
@@ -107,7 +109,7 @@ test("a search with no local match falls back to dnd5e.lamagra.link", async ({
     }),
   ).toBeVisible();
   await dialog.getByPlaceholder("Type at least two characters…").fill("drake");
-  await expect(dialog.getByText(/CR 3 · dragon/)).toBeVisible();
+  await expect(dialog.getByText(/CR 3 · Large dragon/)).toBeVisible();
   expect(requests).toEqual([]);
   await dialog.getByPlaceholder("Type at least two characters…").fill("goblin");
   await expect(

@@ -1,7 +1,7 @@
 "use client";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Tabs } from "radix-ui";
-import { Plus } from "lucide-react";
+import { Plus, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,8 @@ import {
   type ZeroHpPolicy,
 } from "@/domain/combat";
 import { applyHitPointChange } from "@/domain/combat-runtime";
+import { combatTokenGroups, monsterTokenUrl } from "@/domain/token-print";
+import { TokenPrintDialog } from "@/features/bestiary/token-print-dialog";
 import type { Combat, Combatant, MonsterSummary, Player } from "@/domain/types";
 import {
   commandCombat,
@@ -102,6 +104,7 @@ export function CombatScreen({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [printingTokens, setPrintingTokens] = useState(false);
   const [hpMode, setHpMode] = useState<"damage" | "heal">("damage");
   useEffect(() => {
     let live = true;
@@ -374,16 +377,27 @@ export function CombatScreen({
             onChange={(event) => patchCombat({ name: event.target.value })}
           />
         </div>
-        {editable && (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => setPickerOpen(true)}
-            title="Add combatants (A)"
-          >
-            <Plus /> Add combatants
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {combat.combatants.some(({ kind }) => kind !== "player") && (
+            <Button
+              variant="outline"
+              onClick={() => setPrintingTokens(true)}
+              title="Print this encounter's monster tokens on A4"
+            >
+              <Printer /> Print tokens
+            </Button>
+          )}
+          {editable && (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => setPickerOpen(true)}
+              title="Add combatants (A)"
+            >
+              <Plus /> Add combatants
+            </Button>
+          )}
+        </div>
       </header>
       <TurnControls
         round={combat.round}
@@ -485,6 +499,31 @@ export function CombatScreen({
           else void clear(action === "monsters" ? "monster" : undefined);
         }}
       />
+      {printingTokens && (
+        <TokenPrintDialog
+          load={() =>
+            Promise.all(
+              combatTokenGroups(combat.combatants).map(async (group) => {
+                if ((group.tokenUrl && group.type) || !group.monsterId)
+                  return group;
+                // Combatants added before snapshots: read the Bestiary entry.
+                const monster = await getMonster(
+                  campaignId,
+                  group.monsterId,
+                ).catch(() => null);
+                return monster
+                  ? {
+                      ...group,
+                      type: group.type || monster.type,
+                      tokenUrl: group.tokenUrl ?? monsterTokenUrl(monster),
+                    }
+                  : group;
+              }),
+            )
+          }
+          onClose={() => setPrintingTokens(false)}
+        />
+      )}
       <ShortcutHelp
         open={helpOpen}
         onOpenChange={setHelpOpen}

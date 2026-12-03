@@ -2,6 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.13.0 — 2026-12-03
+
+- **Monster token printing on A4**: tick monsters in the **Bestiary** and choose **Print tokens**, or use **Print tokens** on the **Combat** screen to get one token per monster in the encounter. Set how many copies of each you need (− / + or type a number) and print: one-square tokens are 2.4 × 2.4 cm so they fit inside a 2.5 cm square of a printed map, 77 to an A4 sheet. By default Large, Huge and Gargantuan creatures print at 2 × 2, 3 × 3 and 4 × 4 squares (4.9, 7.4 and 9.9 cm), read from the creature type; untick **Size by creature size** to print every token at 2.4 cm. Options add copy numbers (1, 2, 3…) and dashed cut lines; monsters without a token image print their name in a circle. Each sheet has a 5 cm test bar: print at 100% ("Actual size").
+- **Existing servers need no manual step**: update from the Administration page as usual. No new API route, no schema change; the update helpers and the Nginx site are unchanged. Bestiary checkboxes can now be ticked by viewers too, for printing; deleting still needs edit rights.
+
 ## 12.12.0 — 2026-12-03
 
 - **Map printing on A4**: click a map in the notes and choose **Print map on A4…** to print it at one grid square per 2.5 cm, split along the grid over as many A4 sheets as it needs. Each sheet is labelled (A1, B1, … A2), has trim marks on the outer grid lines and a 5 cm test bar; the dialog shows the split, picks portrait or landscape by the fewest sheets, and can add grid lines to the print. Print at 100% ("Actual size").

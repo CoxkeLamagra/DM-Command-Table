@@ -5,7 +5,7 @@ import { isDraftDirty } from "@/features/shared/draft-state";
 import { deleteRecords } from "../shared/api";
 
 import { useEffect, useMemo, useState } from "react";
-import { Heart, Plus, Save, Trash2 } from "lucide-react";
+import { Heart, Plus, Printer, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { SaveStatus } from "@/features/shared/save-status";
 import { useDraftRecovery } from "../shared/draft-recovery";
@@ -34,6 +34,8 @@ import {
 import { Empty, Section } from "@/features/shared/record-section";
 import type { Monster, MonsterSummary } from "@/domain/types";
 import { BestiaryImport } from "./bestiary-import";
+import { TokenPrintDialog } from "./token-print-dialog";
+import { monsterTokenUrl } from "@/domain/token-print";
 
 export function BestiaryScreen({
   campaignId,
@@ -51,6 +53,7 @@ export function BestiaryScreen({
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [baseline, setBaseline] = useState<Monster | null>(null);
+  const [printing, setPrinting] = useState<string[] | null>(null);
   const dirty =
     !!editing &&
     isDraftDirty(editing, baseline?.id === editing.id ? baseline : undefined);
@@ -230,6 +233,21 @@ export function BestiaryScreen({
         setQuery={setQuery}
         actions={
           <>
+            {selected.size > 0 && (
+              <Button
+                variant="outline"
+                title="Print the selected monsters' tokens on A4"
+                onClick={() =>
+                  setPrinting(
+                    monsters
+                      .filter(({ id }) => selected.has(id))
+                      .map(({ id }) => id),
+                  )
+                }
+              >
+                <Printer /> Print tokens ({selected.size})
+              </Button>
+            )}
             {editable && selected.size > 0 && (
               <Button
                 variant="outline"
@@ -266,7 +284,7 @@ export function BestiaryScreen({
                     ? "indeterminate"
                     : false
               }
-              disabled={!editable || visible.length === 0}
+              disabled={visible.length === 0}
               onCheckedChange={(checked) =>
                 setSelected((current) => {
                   const next = new Set(current);
@@ -291,8 +309,8 @@ export function BestiaryScreen({
               className="record-row grid grid-cols-[2rem_2rem_minmax(0,1fr)_3rem] md:grid-cols-[2.5rem_2.5rem_minmax(0,1.5fr)_minmax(0,1fr)_4rem_4rem_4rem] items-center gap-3 border-b border-white/5 px-4 py-3 text-sm last:border-0"
             >
               <Checkbox
+                aria-label={`Select ${monster.name}`}
                 checked={selected.has(monster.id)}
-                disabled={!editable}
                 onCheckedChange={(checked) =>
                   setSelected((current) => {
                     const next = new Set(current);
@@ -351,6 +369,24 @@ export function BestiaryScreen({
             </Empty>
           ))}
       </Section>
+      {printing && (
+        <TokenPrintDialog
+          load={async () =>
+            (
+              await Promise.all(
+                printing.map((id) => getMonster(campaignId, id)),
+              )
+            ).map((monster) => ({
+              key: monster.id,
+              name: monster.name,
+              type: monster.type,
+              tokenUrl: monsterTokenUrl(monster),
+              count: 1,
+            }))
+          }
+          onClose={() => setPrinting(null)}
+        />
+      )}
       <Dialog
         open={!!editing}
         onOpenChange={(open) => {
