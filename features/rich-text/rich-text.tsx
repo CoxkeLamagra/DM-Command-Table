@@ -178,11 +178,7 @@ export function RichTextEditor({
         )}
       </div>
       {printing && (
-        <MapPrintDialog
-          src={printing.src}
-          title={printing.title}
-          onClose={() => setPrinting(null)}
-        />
+        <MapPrintDialog {...printing} onClose={() => setPrinting(null)} />
       )}
       <div
         ref={editor}
@@ -302,11 +298,7 @@ export function RichTextContent({
   return (
     <>
       {printing && (
-        <MapPrintDialog
-          src={printing.src}
-          title={printing.title}
-          onClose={() => setPrinting(null)}
-        />
+        <MapPrintDialog {...printing} onClose={() => setPrinting(null)} />
       )}
       <div
         className={`rich-text text-sm leading-7 text-stone-300 [&_img]:my-2 [&_img]:max-h-48 [&_img]:max-w-full [&_img]:cursor-zoom-in [&_img]:rounded-lg [&_img]:object-contain [&_img.expanded]:max-h-[70vh] [&_img.expanded]:cursor-zoom-out [&_ol]:ml-6 [&_ol]:list-decimal [&_p+p]:mt-2 [&_ul]:ml-6 [&_ul]:list-disc ${className}`}

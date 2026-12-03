@@ -179,19 +179,20 @@ body {
   color: var(--muted-foreground);
 }
 
-/* Tiled A4 map printing (features/rich-text/map-print-dialog.tsx): while the
-   print dialog is open only its sheets are printed, at their true size. */
-.map-print-sheets {
+/* A4 print views (features/shared/print-sheets.tsx, used for maps and monster
+   tokens): while a print view is open only its sheets are printed, at their
+   true size. */
+.print-sheets {
   display: none;
 }
 @media print {
-  body.printing-map > :not(.map-print-sheets) {
+  body.printing-sheets > :not(.print-sheets) {
     display: none !important;
   }
-  body.printing-map {
+  body.printing-sheets {
     background: #fff !important;
   }
-  body.printing-map .map-print-sheets {
+  body.printing-sheets .print-sheets {
     display: block;
   }
 }
@@ -239,23 +240,8 @@ body {
   );
 }
 
-/* Monster token printing (features/bestiary/token-print-dialog.tsx): while
-   the dialog is open only its A4 sheets are printed, at their true size. The
+/* Monster token printing (features/bestiary/token-print-dialog.tsx). The
    sheets reuse the map sheet, label and scale bar styles above. */
-.token-print-sheets {
-  display: none;
-}
-@media print {
-  body.printing-tokens > :not(.token-print-sheets) {
-    display: none !important;
-  }
-  body.printing-tokens {
-    background: #fff !important;
-  }
-  body.printing-tokens .token-print-sheets {
-    display: block;
-  }
-}
 .token-print-token {
   position: absolute;
   box-sizing: border-box;

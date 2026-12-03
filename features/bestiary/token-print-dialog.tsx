@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { Minus, Plus, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,8 +12,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { SQUARE_MM } from "@/domain/map-print";
+import { cm, gridOrigin, mm, sheetCount, SQUARE_MM } from "@/domain/print-page";
 import {
+  clampTokenCount,
   creatureSize,
   MAX_TOKEN_COUNT,
   MAX_TOKENS,
@@ -25,6 +25,12 @@ import {
   tokenWidthMm,
   type TokenSheet,
 } from "@/domain/token-print";
+import {
+  ActualSizeHint,
+  PrintSheet,
+  PrintSheets,
+  ScaleBar,
+} from "@/features/shared/print-sheets";
 
 /** One monster to print tokens of. */
 export type TokenSource = {
@@ -35,8 +41,6 @@ export type TokenSource = {
   tokenUrl?: string;
   count: number;
 };
-
-const cm = (mm: number) => String(mm / 10).replace(".", ",");
 
 /**
  * Prints monster tokens on A4 sheets, 2.4 cm per one-square token, through
@@ -79,12 +83,6 @@ export function TokenPrintDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Print only the token sheets while this dialog is open.
-  useEffect(() => {
-    document.body.classList.add("printing-tokens");
-    return () => document.body.classList.remove("printing-tokens");
-  }, []);
-
   const sheets = useMemo(
     () =>
       planTokenSheets(
@@ -96,24 +94,21 @@ export function TokenPrintDialog({
       ),
     [sources, scaleBySize],
   );
+  const byKey = useMemo(
+    () => new Map((sources ?? []).map((source) => [source.key, source])),
+    [sources],
+  );
   const requested = (sources ?? []).reduce(
     (sum, source) => sum + Math.max(0, source.count),
     0,
   );
   const placed = sheets.reduce((sum, sheet) => sum + sheet.tokens.length, 0);
-  const byKey = new Map((sources ?? []).map((source) => [source.key, source]));
 
   function setCount(key: string, count: number) {
     setSources((current) =>
       (current ?? []).map((source) =>
         source.key === key
-          ? {
-              ...source,
-              count: Math.min(
-                MAX_TOKEN_COUNT,
-                Math.max(0, Math.floor(count) || 0),
-              ),
-            }
+          ? { ...source, count: clampTokenCount(count) }
           : source,
       ),
     );
@@ -234,34 +229,26 @@ export function TokenPrintDialog({
             </div>
 
             <p className="text-sm text-stone-300">
-              {placed} {placed === 1 ? "token" : "tokens"} on {sheets.length} A4{" "}
-              {sheets.length === 1 ? "sheet" : "sheets"}.
+              {placed} {placed === 1 ? "token" : "tokens"} on{" "}
+              {sheetCount(sheets.length, "A4")}.
               {requested > placed &&
                 ` At most ${MAX_TOKENS} tokens print at once; print the rest separately.`}
             </p>
-            <p className="text-xs text-amber-200/80">
-              In the print dialog choose scale 100% (&quot;Actual size&quot;),
-              not &quot;Fit to page&quot;, and check that the bar on a printed
-              sheet measures 5 cm.
-            </p>
+            <ActualSizeHint />
             <Button disabled={!placed} onClick={() => window.print()}>
-              <Printer /> Print {sheets.length}{" "}
-              {sheets.length === 1 ? "sheet" : "sheets"}
+              <Printer /> Print {sheetCount(sheets.length)}
             </Button>
           </>
         )}
       </DialogContent>
-      {sources &&
-        placed > 0 &&
-        createPortal(
-          <TokenSheets
-            sheets={sheets}
-            sources={byKey}
-            numbered={numbered}
-            cutLines={cutLines}
-          />,
-          document.body,
-        )}
+      {placed > 0 && (
+        <TokenSheets
+          sheets={sheets}
+          sources={byKey}
+          numbered={numbered}
+          cutLines={cutLines}
+        />
+      )}
     </Dialog>
   );
 }
@@ -313,19 +300,12 @@ function TokenSheets({
   cutLines: boolean;
 }) {
   const { width, height, cols, rows } = TOKEN_PAGE;
-  const left = (width - cols * SQUARE_MM) / 2;
-  const top = (height - rows * SQUARE_MM) / 2;
+  const { left, top } = gridOrigin(TOKEN_PAGE, cols, rows);
   const inset = (SQUARE_MM - TOKEN_MM) / 2;
-  const mm = (value: number) => `${value}mm`;
   return (
-    <div className="token-print-sheets">
-      <style>{"@page { size: A4 portrait; margin: 0; }"}</style>
+    <PrintSheets className="token-print-sheets" orientation="portrait">
       {sheets.map((sheet, index) => (
-        <section
-          key={index}
-          className="map-print-sheet"
-          style={{ width: mm(width), height: mm(height) }}
-        >
+        <PrintSheet key={index} width={width} height={height}>
           <p
             className="map-print-label"
             style={{ left: mm(left), top: mm(Math.max(2, top - 7)) }}
@@ -365,14 +345,9 @@ function TokenSheets({
               </div>
             );
           })}
-          <div
-            className="map-print-scale"
-            style={{ left: mm(left + 5), top: mm(top + rows * SQUARE_MM + 3) }}
-          >
-            <span style={{ width: mm(50) }} />5 cm: check before cutting
-          </div>
-        </section>
+          <ScaleBar left={left + 5} top={top + rows * SQUARE_MM + 3} />
+        </PrintSheet>
       ))}
-    </div>
+    </PrintSheets>
   );
 }

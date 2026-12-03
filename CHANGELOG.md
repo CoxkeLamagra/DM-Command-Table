@@ -2,6 +2,12 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.13.3 — 2026-12-03
+
+- **Maintenance (no change for users)**: the map and token print views now share their page measures, sheet layout, 5 cm test bar and print styles, and the Bestiary, Combat and Sessions token prints load their monsters through one helper. Prints look and measure the same as before.
+- **Faster**: adjusting a map grid by hand no longer re-plans the print on every redraw, and the grid lines are drawn as a single shape instead of hundreds, so the print window stays responsive on large maps. Token sheets skip sheets that are already full. Reading a map's print grid takes one database query instead of two.
+- **Existing servers need no manual step**: update from the Administration page as usual. No new API route, no schema change, no root step.
+
 ## 12.13.2 — 2026-12-03
 
 - **Print a token from a Bestiary entry**: open a monster in the **Bestiary**, set **Token copies** and choose **Print token** to print that many copies of its token at 2.4 cm on A4 (larger creatures by size, as in the other token prints). The count can still be changed in the print window. Works for viewers too.

@@ -4,6 +4,11 @@
  * be cut on the grid and laid side by side.
  */
 
+import { A4, SQUARE_MM, type PrintOrientation } from "./print-page.ts";
+
+export { SQUARE_MM } from "./print-page.ts";
+export type { PrintOrientation } from "./print-page.ts";
+
 /** A square grid in the image's own pixels. */
 export type MapGrid = {
   /** Width and height of one square. */
@@ -13,9 +18,6 @@ export type MapGrid = {
   offsetY: number;
 };
 
-export type PrintOrientation = "portrait" | "landscape";
-
-export const SQUARE_MM = 25;
 export const MIN_GRID_SIZE = 8;
 const MAX_GRID_SIZE = 4000;
 
@@ -25,9 +27,9 @@ export const PAGE_LAYOUT: Record<
   { width: number; height: number; cols: number; rows: number }
 > = {
   // 200 × 275 mm of map: 5 mm at the sides, 11 mm at the top and bottom.
-  portrait: { width: 210, height: 297, cols: 8, rows: 11 },
+  portrait: { ...A4.portrait, cols: 8, rows: 11 },
   // 275 × 175 mm of map: 11 mm at the sides, 17.5 mm at the top and bottom.
-  landscape: { width: 297, height: 210, cols: 11, rows: 7 },
+  landscape: { ...A4.landscape, cols: 11, rows: 7 },
 };
 
 const finite = (value: unknown): value is number =>
@@ -148,12 +150,29 @@ export function planMapPrint(
   };
 }
 
+/**
+ * The plans for both orientations, and the one that needs the fewest sheets
+ * (portrait on a tie).
+ */
+export function planMapPrints(
+  image: { width: number; height: number },
+  grid: MapGrid,
+): { plans: Record<PrintOrientation, PrintPlan>; best: PrintOrientation } {
+  const plans = {
+    portrait: planMapPrint(image, grid, "portrait"),
+    landscape: planMapPrint(image, grid, "landscape"),
+  };
+  const best =
+    plans.landscape.pages.length < plans.portrait.pages.length
+      ? "landscape"
+      : "portrait";
+  return { plans, best };
+}
+
 /** The orientation that needs the fewest sheets (portrait on a tie). */
 export function bestOrientation(
   image: { width: number; height: number },
   grid: MapGrid,
 ): PrintOrientation {
-  const count = (orientation: PrintOrientation) =>
-    planMapPrint(image, grid, orientation).pages.length;
-  return count("landscape") < count("portrait") ? "landscape" : "portrait";
+  return planMapPrints(image, grid).best;
 }

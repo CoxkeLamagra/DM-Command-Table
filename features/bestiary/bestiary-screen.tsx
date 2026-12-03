@@ -35,7 +35,8 @@ import { Empty, Section } from "@/features/shared/record-section";
 import type { Monster, MonsterSummary } from "@/domain/types";
 import { BestiaryImport } from "./bestiary-import";
 import { TokenPrintDialog } from "./token-print-dialog";
-import { MAX_TOKEN_COUNT, monsterTokenUrl } from "@/domain/token-print";
+import { clampTokenCount, MAX_TOKEN_COUNT } from "@/domain/token-print";
+import { bestiaryTokenSources, tokenSource } from "./token-sources";
 
 export function BestiaryScreen({
   campaignId,
@@ -373,19 +374,7 @@ export function BestiaryScreen({
       </Section>
       {printing && (
         <TokenPrintDialog
-          load={async () =>
-            (
-              await Promise.all(
-                printing.map((id) => getMonster(campaignId, id)),
-              )
-            ).map((monster) => ({
-              key: monster.id,
-              name: monster.name,
-              type: monster.type,
-              tokenUrl: monsterTokenUrl(monster),
-              count: 1,
-            }))
-          }
+          load={() => bestiaryTokenSources(campaignId, printing)}
           onClose={() => setPrinting(null)}
         />
       )}
@@ -421,13 +410,7 @@ export function BestiaryScreen({
                     value={tokenCopies}
                     onChange={(event) =>
                       setTokenCopies(
-                        Math.min(
-                          MAX_TOKEN_COUNT,
-                          Math.max(
-                            1,
-                            Math.floor(Number(event.target.value)) || 1,
-                          ),
-                        ),
+                        clampTokenCount(Number(event.target.value), 1),
                       )
                     }
                   />
@@ -443,15 +426,7 @@ export function BestiaryScreen({
               </div>
               {printingOne && (
                 <TokenPrintDialog
-                  load={async () => [
-                    {
-                      key: printingOne.id,
-                      name: printingOne.name,
-                      type: printingOne.type,
-                      tokenUrl: monsterTokenUrl(printingOne),
-                      count: tokenCopies,
-                    },
-                  ]}
+                  load={async () => [tokenSource(printingOne, tokenCopies)]}
                   onClose={() => setPrintingOne(null)}
                 />
               )}

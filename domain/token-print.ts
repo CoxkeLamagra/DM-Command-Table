@@ -3,7 +3,7 @@
  * 24 mm wide so it sits inside a square of a printed map (see map-print.ts).
  * Larger creatures can take the squares their size covers on a battle map.
  */
-import { SQUARE_MM } from "./map-print.ts";
+import { A4, SQUARE_MM } from "./print-page.ts";
 import { extractMonsterToken, tokenImageUrl } from "./monster-stat-block.ts";
 
 /** Width of a one-square token; 1 mm narrower than the square. */
@@ -61,12 +61,7 @@ export function monsterTokenUrl(monster: {
 }
 
 /** A4 portrait, 7 × 11 squares of 25 mm (175 × 275 mm) centred. */
-export const TOKEN_PAGE = {
-  width: 210,
-  height: 297,
-  cols: 7,
-  rows: 11,
-} as const;
+export const TOKEN_PAGE = { ...A4.portrait, cols: 7, rows: 11 } as const;
 
 export type TokenRequest = {
   key: string;
@@ -87,10 +82,12 @@ export type PlacedToken = {
 
 export type TokenSheet = { tokens: PlacedToken[] };
 
-const clampCount = (count: number) =>
-  Number.isFinite(count)
-    ? Math.min(MAX_TOKEN_COUNT, Math.max(0, Math.floor(count)))
-    : 0;
+/**
+ * A number of copies as typed: whole, at least `min` and at most
+ * MAX_TOKEN_COUNT; anything that is not a number counts as `min`.
+ */
+export const clampTokenCount = (count: number, min = 0) =>
+  Math.min(MAX_TOKEN_COUNT, Math.max(min, Math.floor(count) || min));
 
 /**
  * Lays tokens out on A4 sheets. Bigger tokens go first, then each token takes
@@ -108,52 +105,55 @@ export function planTokenSheets(requests: TokenRequest[]): TokenSheet[] {
         Math.max(1, Math.floor(request.squares) || 1),
         Math.min(cols, rows),
       ),
-      count: clampCount(request.count),
+      count: Number.isFinite(request.count)
+        ? clampTokenCount(request.count)
+        : 0,
     }))
     .sort((a, b) => b.squares - a.squares || a.index - b.index);
-  const sheets: { used: boolean[][]; tokens: PlacedToken[] }[] = [];
-  const newSheet = () => {
-    const sheet = {
-      used: Array.from({ length: rows }, () =>
-        Array<boolean>(cols).fill(false),
-      ),
-      tokens: [] as PlacedToken[],
-    };
-    sheets.push(sheet);
-    return sheet;
-  };
+  type Sheet = { used: boolean[][]; free: number; tokens: PlacedToken[] };
+  const sheets: Sheet[] = [];
   const fits = (used: boolean[][], row: number, column: number, n: number) => {
-    if (row + n > rows || column + n > cols) return false;
     for (let y = row; y < row + n; y++)
       for (let x = column; x < column + n; x++) if (used[y][x]) return false;
     return true;
   };
+  /** The first free spot for an n × n token, row by row, if any. */
+  const spot = (sheet: Sheet, n: number) => {
+    if (sheet.free < n * n) return null;
+    for (let row = 0; row + n <= rows; row++)
+      for (let column = 0; column + n <= cols; column++)
+        if (fits(sheet.used, row, column, n)) return { row, column };
+    return null;
+  };
   let total = 0;
-  for (const request of order)
+  for (const request of order) {
+    const n = request.squares;
     for (let copy = 1; copy <= request.count && total < MAX_TOKENS; copy++) {
-      const n = request.squares;
-      let placed = false;
-      for (const sheet of [...sheets, null]) {
-        const target = sheet ?? newSheet();
-        for (let row = 0; row < rows && !placed; row++)
-          for (let column = 0; column < cols && !placed; column++)
-            if (fits(target.used, row, column, n)) {
-              for (let y = row; y < row + n; y++)
-                for (let x = column; x < column + n; x++)
-                  target.used[y][x] = true;
-              target.tokens.push({
-                key: request.key,
-                copy,
-                squares: n,
-                column,
-                row,
-              });
-              placed = true;
-            }
-        if (placed) break;
+      let sheet: Sheet | undefined;
+      let at: { row: number; column: number } | null = null;
+      for (const candidate of sheets)
+        if ((at = spot(candidate, n))) {
+          sheet = candidate;
+          break;
+        }
+      if (!sheet || !at) {
+        sheet = {
+          used: Array.from({ length: rows }, () =>
+            Array<boolean>(cols).fill(false),
+          ),
+          free: rows * cols,
+          tokens: [],
+        };
+        sheets.push(sheet);
+        at = { row: 0, column: 0 };
       }
+      for (let y = at.row; y < at.row + n; y++)
+        for (let x = at.column; x < at.column + n; x++) sheet.used[y][x] = true;
+      sheet.free -= n * n;
+      sheet.tokens.push({ key: request.key, copy, squares: n, ...at });
       total++;
     }
+  }
   return sheets.map(({ tokens }) => ({ tokens }));
 }
 
