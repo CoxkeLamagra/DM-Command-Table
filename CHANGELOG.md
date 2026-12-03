@@ -2,6 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.13.2 — 2026-12-03
+
+- **Print a token from a Bestiary entry**: open a monster in the **Bestiary**, set **Token copies** and choose **Print token** to print that many copies of its token at 2.4 cm on A4 (larger creatures by size, as in the other token prints). The count can still be changed in the print window. Works for viewers too.
+- **Existing servers need no manual step**: update from the Administration page as usual. No new API route, no schema change.
+
 ## 12.13.1 — 2026-12-03
 
 - **Print tokens for a whole session**: on the **Sessions** screen, open a session's encounters and choose **Print tokens** to print the monsters of all its prepared encounters in one go. Each monster starts at the most it appears in any single encounter, because tokens can be reused from one fight to the next (4 goblins in one fight and 3 in another gives 4 goblin tokens); change the counts as needed. Customised monsters are matched back to their Bestiary entry by name, so they keep their token. Players are left out.

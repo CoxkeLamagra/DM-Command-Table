@@ -169,6 +169,23 @@ test("a new campaign is created from an adventure in the local 5etools copy", as
     await page.screenshot({ path: process.env.TOKEN_PRINT_SCREENSHOT });
   await page.keyboard.press("Escape");
   await expect(tokens).toBeHidden();
+  // One monster's token from its Bestiary entry, with a number of copies.
+  await page.getByRole("button", { name: "Offline drake" }).first().click();
+  const entry = page.getByRole("dialog", { name: "Edit monster" });
+  await entry.getByLabel("Token copies").fill("3");
+  await entry.getByRole("button", { name: "Print token" }).click();
+  await expect(tokens.getByLabel("Copies of Offline drake")).toHaveValue("3");
+  await expect(tokens.getByRole("listitem")).toHaveCount(1);
+  await page.emulateMedia({ media: "print" });
+  await expect(
+    page.locator('.token-print-token[data-token="Offline drake"]'),
+  ).toHaveCount(3);
+  await page.emulateMedia({ media: "screen" });
+  await page.keyboard.press("Escape");
+  await expect(tokens).toBeHidden();
+  await expect(entry).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(entry).toBeHidden();
 
   await menu.getByRole("button", { name: "Story", exact: true }).click();
   await expect(page.getByText("Area 1: Entrance")).toHaveCount(0);

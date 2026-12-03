@@ -35,7 +35,7 @@ import { Empty, Section } from "@/features/shared/record-section";
 import type { Monster, MonsterSummary } from "@/domain/types";
 import { BestiaryImport } from "./bestiary-import";
 import { TokenPrintDialog } from "./token-print-dialog";
-import { monsterTokenUrl } from "@/domain/token-print";
+import { MAX_TOKEN_COUNT, monsterTokenUrl } from "@/domain/token-print";
 
 export function BestiaryScreen({
   campaignId,
@@ -54,6 +54,8 @@ export function BestiaryScreen({
   const [saving, setSaving] = useState(false);
   const [baseline, setBaseline] = useState<Monster | null>(null);
   const [printing, setPrinting] = useState<string[] | null>(null);
+  const [tokenCopies, setTokenCopies] = useState(1);
+  const [printingOne, setPrintingOne] = useState<Monster | null>(null);
   const dirty =
     !!editing &&
     isDraftDirty(editing, baseline?.id === editing.id ? baseline : undefined);
@@ -407,6 +409,52 @@ export function BestiaryScreen({
                   {editable ? "Edit monster" : editing.name}
                 </DialogTitle>
               </DialogHeader>
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-stone-400">
+                <label className="flex items-center gap-2">
+                  Token copies
+                  <Input
+                    aria-label="Token copies"
+                    type="number"
+                    min={1}
+                    max={MAX_TOKEN_COUNT}
+                    className="h-8 w-16 text-center"
+                    value={tokenCopies}
+                    onChange={(event) =>
+                      setTokenCopies(
+                        Math.min(
+                          MAX_TOKEN_COUNT,
+                          Math.max(
+                            1,
+                            Math.floor(Number(event.target.value)) || 1,
+                          ),
+                        ),
+                      )
+                    }
+                  />
+                </label>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  title="Print this monster's token on A4 at 2.4 cm"
+                  onClick={() => setPrintingOne(editing)}
+                >
+                  <Printer /> Print token
+                </Button>
+              </div>
+              {printingOne && (
+                <TokenPrintDialog
+                  load={async () => [
+                    {
+                      key: printingOne.id,
+                      name: printingOne.name,
+                      type: printingOne.type,
+                      tokenUrl: monsterTokenUrl(printingOne),
+                      count: tokenCopies,
+                    },
+                  ]}
+                  onClose={() => setPrintingOne(null)}
+                />
+              )}
               <details open className="mb-3">
                 <summary className="cursor-pointer text-sm text-amber-200">
                   Visual stat block
