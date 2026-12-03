@@ -1,39 +1,18 @@
 "use client";
-import { createRecordSearch } from "../shared/search";
-import type { EncounterDraftController } from "../encounters/drafts";
-
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronDown,
-  ChevronRight,
-  ChevronsUpDown,
-  FilePlus,
-  Plus,
-  Save,
-  Trash2,
-} from "lucide-react";
-import { useRecordFocus } from "@/features/shared/use-record-focus";
-import { SaveStatus } from "@/features/shared/save-status";
-import { reconcileSaved } from "@/features/shared/draft-state";
-import { useDraftRecovery, DraftAccount } from "../shared/draft-recovery";
-import { draftKey, readDraft } from "../shared/draft-storage";
-import { useContext } from "react";
-import { useUnsavedChanges } from "@/features/shared/unsaved-changes";
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ChevronsUpDown, FilePlus, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { Tabs } from "radix-ui";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  RichTextContent,
-  RichTextEditor,
-  richTextToPlainText,
-} from "@/features/rich-text/rich-text";
+import type { Session, SessionTemplate, StoryBeat } from "@/domain/types";
+import type { EncounterDraftController } from "@/features/encounters/drafts";
+import { richTextToPlainText } from "@/features/rich-text/rich-text";
 import {
   createSession,
   deleteSession,
@@ -41,21 +20,36 @@ import {
   listSessions,
   listSessionTemplates,
   listStory,
-  saveSessionTemplate,
   saveSessionPreparation,
-  uploadScreenshot,
-} from "../shared/api";
-import { nextSession } from "../shared/next-session";
-import { SessionRoster } from "./session-roster";
-import { PreparedEncounters } from "../encounters/prepared-encounters";
-import { StatusBadge, StatusSelect } from "../shared/progress-status";
-import type { Session, SessionTemplate, StoryBeat } from "@/domain/types";
-
+  saveSessionTemplate,
+} from "@/features/shared/api";
 import {
-  Section,
-  Empty,
-  sessionTabClass,
-} from "@/features/shared/record-section";
+  DraftAccount,
+  useDraftRecovery,
+} from "@/features/shared/draft-recovery";
+import { reconcileSaved } from "@/features/shared/draft-state";
+import { Empty, Section } from "@/features/shared/record-section";
+import { createRecordSearch } from "@/features/shared/search";
+import { useUnsavedChanges } from "@/features/shared/unsaved-changes";
+import { useRecordFocus } from "@/features/shared/use-record-focus";
+import { SessionCard } from "./session-card";
+import {
+  applySessionDrafts,
+  blankSession,
+  checkSessionDrafts,
+  hasPreparedDraft,
+  linkedStories,
+  playTarget,
+  sessionFromTemplate,
+  settingId,
+  templateContent,
+  toggleId,
+  unlinkSession,
+  withId,
+  withoutId,
+} from "./session-state";
+import { SessionTemplatesDialog } from "./session-templates-dialog";
+
 const searchSessions = createRecordSearch<Session>(
   (item) => `${item.title} ${item.date} ${richTextToPlainText(item.notes)}`,
 );
@@ -96,13 +90,7 @@ export function SessionsScreen({
   }, []);
   const [savingSession, setSavingSession] = useState<string | null>(null);
   const markEncounterDirty = useCallback((id: string, value: boolean) => {
-    setEncounterDirty((current) => {
-      if (current.has(id) === value) return current;
-      const next = new Set(current);
-      if (value) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+    setEncounterDirty((current) => settingId(current, id, value));
   }, []);
   useUnsavedChanges(dirty.size > 0 || encounterDirty.size > 0);
   const sessionsRef = useRef(sessions);
@@ -117,22 +105,9 @@ export function SessionsScreen({
     value: sessions.filter(({ id }) => dirty.has(id)),
     dirty: dirty.size > 0,
     ready: loaded && editable,
-    restore: (values) => {
-      if (
-        !Array.isArray(values) ||
-        values.some(
-          (value) =>
-            typeof value?.id !== "string" || typeof value.notes !== "string",
-        )
-      )
-        throw new Error("Invalid draft");
-      if (values.some((value) => !sessions.some(({ id }) => id === value.id)))
-        throw new Error(
-          "A session was removed. Download this draft to recover its text.",
-        );
-      setSessions((all) =>
-        all.map((item) => values.find(({ id }) => id === item.id) ?? item),
-      );
+    restore: (restored) => {
+      const values = checkSessionDrafts(restored, sessions);
+      setSessions((all) => applySessionDrafts(all, values));
       const ids = values.map(({ id }) => id);
       setDirty(new Set(ids));
       setExpanded(new Set(ids));
@@ -152,22 +127,15 @@ export function SessionsScreen({
         if (live) {
           setSessions(nextSessions);
           setLoaded(true);
-          try {
-            const recoverable = userId
-              ? nextSessions
-                  .filter(({ id }) =>
-                    readDraft(
-                      localStorage,
-                      draftKey(userId, campaignId, `prepared:${id}`),
-                    ),
-                  )
-                  .map(({ id }) => id)
-              : [];
-            if (recoverable.length) {
-              setExpanded(new Set(recoverable));
-              setVisited((all) => new Set([...all, ...recoverable]));
-            }
-          } catch {}
+          const recoverable = nextSessions
+            .filter(({ id }) =>
+              hasPreparedDraft(() => localStorage, userId, campaignId, id),
+            )
+            .map(({ id }) => id);
+          if (recoverable.length) {
+            setExpanded(new Set(recoverable));
+            setVisited((all) => new Set([...all, ...recoverable]));
+          }
           setStory(nextStory);
         }
       })
@@ -190,7 +158,7 @@ export function SessionsScreen({
     [query, sessions],
   );
   function patch(id: string, values: Partial<Session>) {
-    setDirty((current) => new Set(current).add(id));
+    setDirty((current) => withId(current, id));
     setSessions((all) =>
       all.map((item) => (item.id === id ? { ...item, ...values } : item)),
     );
@@ -198,16 +166,13 @@ export function SessionsScreen({
   async function add() {
     setBusy(true);
     try {
-      const item = await createSession(campaignId, {
-        title: "New session",
-        date: new Date().toISOString().slice(0, 10),
-        notes: "",
-        status: "planned",
-        sortOrder: sessions.length,
-      });
+      const item = await createSession(
+        campaignId,
+        blankSession(sessions.length),
+      );
       setSessions((all) => [item, ...all]);
       setExpanded(new Set([item.id]));
-      setVisited((current) => new Set(current).add(item.id));
+      setVisited((current) => withId(current, item.id));
     } catch (error) {
       report(error);
     } finally {
@@ -240,12 +205,7 @@ export function SessionsScreen({
             : entry,
         ),
       );
-      if (current === item)
-        setDirty((ids) => {
-          const next = new Set(ids);
-          next.delete(item.id);
-          return next;
-        });
+      if (current === item) setDirty((ids) => withoutId(ids, item.id));
       toast.success("Session and prepared encounters saved");
     } catch (error) {
       report(error);
@@ -262,17 +222,8 @@ export function SessionsScreen({
       markEncounterDirty(item.id, false);
       setSessions((all) => all.filter(({ id }) => id !== item.id));
       if (playId === item.id) setPlayId(null);
-      setDirty((ids) => {
-        const next = new Set(ids);
-        next.delete(item.id);
-        return next;
-      });
-      setStory((all) =>
-        all.map((beat) => ({
-          ...beat,
-          sessionIds: beat.sessionIds.filter((id) => id !== item.id),
-        })),
-      );
+      setDirty((ids) => withoutId(ids, item.id));
+      setStory((all) => unlinkSession(all, item.id));
     } catch (error) {
       report(error);
     } finally {
@@ -280,13 +231,8 @@ export function SessionsScreen({
     }
   }
   function toggle(id: string) {
-    setVisited((current) => new Set(current).add(id));
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+    setVisited((current) => withId(current, id));
+    setExpanded((current) => toggleId(current, id));
   }
   const allOpen =
     visible.length > 0 && visible.every(({ id }) => expanded.has(id));
@@ -300,17 +246,13 @@ export function SessionsScreen({
   }
   async function applyTemplate(template: SessionTemplate) {
     try {
-      const value = JSON.parse(template.content) as Partial<Session>;
-      const item = await createSession(campaignId, {
-        title: value.title || template.name,
-        date: new Date().toISOString().slice(0, 10),
-        notes: value.notes ?? "",
-        status: "planned",
-        sortOrder: sessions.length,
-      });
+      const item = await createSession(
+        campaignId,
+        sessionFromTemplate(template, sessions.length),
+      );
       setSessions((all) => [item, ...all]);
       setExpanded(new Set([item.id]));
-      setVisited((current) => new Set(current).add(item.id));
+      setVisited((current) => withId(current, item.id));
       setTemplatesOpen(false);
     } catch (error) {
       report(error);
@@ -320,15 +262,25 @@ export function SessionsScreen({
     const name = window.prompt("Template name:", item.title)?.trim();
     if (!name) return;
     try {
-      const template = await saveSessionTemplate(
-        name,
-        JSON.stringify({ title: item.title, notes: item.notes }),
-      );
+      const template = await saveSessionTemplate(name, templateContent(item));
       setTemplates((all) => [template, ...all]);
       toast.success("Session template saved");
     } catch (error) {
       report(error);
     }
+  }
+  async function deleteTemplate(template: SessionTemplate) {
+    try {
+      await deleteSessionTemplate(template.id);
+      setTemplates((all) => all.filter(({ id }) => id !== template.id));
+    } catch (error) {
+      report(error);
+    }
+  }
+  function play(id: string) {
+    setPlayId(id);
+    setExpanded((all) => withId(all, id));
+    setVisited((all) => withId(all, id));
   }
 
   return (
@@ -351,12 +303,7 @@ export function SessionsScreen({
                   aria-label="Playing session"
                   className="h-9 max-w-64 rounded-md border border-white/10 bg-[#151820] px-3 text-sm"
                   value={playId}
-                  onChange={(event) => {
-                    const id = event.target.value;
-                    setPlayId(id);
-                    setExpanded((all) => new Set(all).add(id));
-                    setVisited((all) => new Set(all).add(id));
-                  }}
+                  onChange={(event) => play(event.target.value)}
                 >
                   {sessions.map((item) => (
                     <option key={item.id} value={item.id}>
@@ -373,15 +320,9 @@ export function SessionsScreen({
                 variant="outline"
                 disabled={!sessions.length}
                 onClick={() => {
-                  const id = (
-                    sessions.find(({ id }) => id === initialOpenId) ??
-                    nextSession(sessions) ??
-                    sessions[0]
-                  )?.id;
+                  const id = playTarget(sessions, initialOpenId);
                   if (id) {
-                    setPlayId(id);
-                    setExpanded((all) => new Set(all).add(id));
-                    setVisited((all) => new Set(all).add(id));
+                    play(id);
                     setQuery("");
                   }
                 }}
@@ -416,242 +357,43 @@ export function SessionsScreen({
           </>
         }
       >
-        {sessions.map((item) => {
-          const open = playId === item.id || expanded.has(item.id);
-          const linked = story.filter((beat) =>
-            beat.sessionIds.includes(item.id),
-          );
-          return (
-            <article
-              id={`session-${item.id}`}
-              tabIndex={-1}
-              key={item.id}
-              hidden={
-                playId
-                  ? playId !== item.id
-                  : !visible.some(({ id }) => id === item.id)
-              }
-              className="rounded-xl border border-white/10 bg-[#13161d]"
-            >
-              <button
-                type="button"
-                className="record-row flex w-full items-center gap-3 p-4 text-left"
-                aria-expanded={open}
-                onClick={() => toggle(item.id)}
-              >
-                {open ? (
-                  <ChevronDown className="size-4" />
-                ) : (
-                  <ChevronRight className="size-4" />
-                )}
-                <span className="min-w-0 flex-1 truncate font-medium">
-                  {item.title || "Untitled session"}
-                </span>
-                <span className="hidden text-xs text-stone-400 sm:block">
-                  {item.date}
-                </span>
-                {(open ||
-                  dirty.has(item.id) ||
-                  encounterDirty.has(item.id) ||
-                  savingSession === item.id) && (
-                  <SaveStatus
-                    dirty={dirty.has(item.id) || encounterDirty.has(item.id)}
-                    saving={savingSession === item.id}
-                    label={`Session ${item.title}`}
-                  />
-                )}
-                <StatusBadge status={item.status} />
-              </button>
-              {visited.has(item.id) && (
-                <div
-                  hidden={!open}
-                  className="border-t border-white/10 p-4 sm:p-5"
-                >
-                  <div className="grid gap-3 sm:grid-cols-[1fr_11rem_10rem]">
-                    <Input
-                      aria-label="Session title"
-                      value={item.title}
-                      disabled={!editable}
-                      onChange={(event) =>
-                        patch(item.id, { title: event.target.value })
-                      }
-                    />
-                    <Input
-                      type="date"
-                      aria-label="Session date"
-                      value={item.date}
-                      disabled={!editable}
-                      onChange={(event) =>
-                        patch(item.id, { date: event.target.value })
-                      }
-                    />
-                    <StatusSelect
-                      value={item.status}
-                      disabled={!editable}
-                      onChange={(status) => patch(item.id, { status })}
-                    />
-                  </div>
-                  <Tabs.Root
-                    defaultValue={(() => {
-                      try {
-                        return userId &&
-                          readDraft(
-                            localStorage,
-                            draftKey(userId, campaignId, `prepared:${item.id}`),
-                          )
-                          ? "encounters"
-                          : "notes";
-                      } catch {
-                        return "notes";
-                      }
-                    })()}
-                    className={
-                      playId === item.id
-                        ? "mt-4 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
-                        : "mt-4"
-                    }
-                  >
-                    <Tabs.List
-                      aria-label={`Workspace for ${item.title}`}
-                      className={
-                        playId === item.id
-                          ? "hidden"
-                          : "flex flex-wrap gap-1 rounded-lg bg-black/20 p-1"
-                      }
-                    >
-                      <Tabs.Trigger value="notes" className={sessionTabClass}>
-                        Notes
-                      </Tabs.Trigger>
-                      <Tabs.Trigger
-                        value="encounters"
-                        className={sessionTabClass}
-                      >
-                        Encounters ({encounterCounts[item.id] ?? 0})
-                        {encounterDirty.has(item.id) ? " •" : ""}
-                      </Tabs.Trigger>
-                      <Tabs.Trigger value="stories" className={sessionTabClass}>
-                        Linked stories ({linked.length})
-                      </Tabs.Trigger>
-                    </Tabs.List>
-                    <Tabs.Content
-                      value="notes"
-                      forceMount
-                      className={
-                        playId === item.id
-                          ? "rounded-lg border border-white/10 p-4 lg:col-start-1 lg:row-start-1"
-                          : "mt-4 data-[state=inactive]:hidden"
-                      }
-                    >
-                      <div>
-                        {playId === item.id && (
-                          <h3 className="mb-3 font-medium">Session notes</h3>
-                        )}
-                        {editable ? (
-                          <RichTextEditor
-                            value={item.notes}
-                            onChange={(notes) => patch(item.id, { notes })}
-                            onPasteImage={uploadScreenshot}
-                            placeholder="Session notes…"
-                            className="min-h-48"
-                          />
-                        ) : (
-                          <RichTextContent value={item.notes} />
-                        )}
-                      </div>
-                    </Tabs.Content>
-                    <Tabs.Content
-                      value="stories"
-                      forceMount
-                      className={
-                        playId === item.id
-                          ? "rounded-lg border border-white/10 p-4 lg:col-start-1 lg:row-start-2"
-                          : "mt-4 data-[state=inactive]:hidden"
-                      }
-                    >
-                      {playId === item.id && (
-                        <h3 className="mb-3 font-medium">Linked stories</h3>
-                      )}
-                      {linked.length ? (
-                        <div className="mt-4 flex flex-wrap items-center gap-2">
-                          {linked.map((beat) => (
-                            <div
-                              key={beat.id}
-                              className={
-                                playId === item.id
-                                  ? "w-full rounded border border-white/10 p-3"
-                                  : "contents"
-                              }
-                            >
-                              <button
-                                className="rounded-full bg-violet-400/10 px-3 py-1 text-xs text-violet-300 hover:bg-violet-400/20"
-                                key={beat.id}
-                                onClick={() => onOpenStory(beat.id)}
-                              >
-                                {beat.title}{" "}
-                                <StatusBadge status={beat.status} />
-                              </button>
-                              {playId === item.id && (
-                                <RichTextContent value={beat.details} />
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-sm text-stone-400">
-                          No stories linked to this session. Link a session from
-                          the Story workspace.
-                        </p>
-                      )}
-                    </Tabs.Content>
-                    <Tabs.Content
-                      value="encounters"
-                      forceMount
-                      className={
-                        playId === item.id
-                          ? "min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3"
-                          : "data-[state=inactive]:hidden"
-                      }
-                    >
-                      <PreparedEncounters
-                        campaignId={campaignId}
-                        sessionId={item.id}
-                        editable={editable}
-                        onOpenCombat={onOpenCombat}
-                        registerSave={registerEncounterSaver}
-                        onDirtyChange={markEncounterDirty}
-                        onCountChange={updateEncounterCount}
-                        savingSession={savingSession === item.id}
-                      />
-                    </Tabs.Content>
-                    {playId === item.id && (
-                      <SessionRoster campaignId={campaignId} />
-                    )}
-                  </Tabs.Root>
-                  {editable && (
-                    <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-white/10 bg-[#13161d]/95 py-3 backdrop-blur">
-                      <Button
-                        variant="ghost"
-                        onClick={() => saveTemplate(item)}
-                      >
-                        <FilePlus /> Save template
-                      </Button>
-                      <Button
-                        variant="ghost-destructive"
-                        onClick={() => remove(item)}
-                        disabled={busy}
-                      >
-                        <Trash2 /> Delete
-                      </Button>
-                      <Button onClick={() => save(item)} disabled={busy}>
-                        <Save /> Save session &amp; encounters
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </article>
-          );
-        })}
+        {sessions.map((item) => (
+          <SessionCard
+            key={item.id}
+            campaignId={campaignId}
+            item={item}
+            hidden={
+              playId
+                ? playId !== item.id
+                : !visible.some(({ id }) => id === item.id)
+            }
+            open={playId === item.id || expanded.has(item.id)}
+            rendered={visited.has(item.id)}
+            playing={playId === item.id}
+            linked={linkedStories(story, item.id)}
+            editable={editable}
+            busy={busy}
+            notesUnsaved={dirty.has(item.id)}
+            encountersUnsaved={encounterDirty.has(item.id)}
+            saving={savingSession === item.id}
+            encounterCount={encounterCounts[item.id] ?? 0}
+            initialTab={
+              hasPreparedDraft(() => localStorage, userId, campaignId, item.id)
+                ? "encounters"
+                : "notes"
+            }
+            onToggle={() => toggle(item.id)}
+            onPatch={(values) => patch(item.id, values)}
+            onOpenStory={onOpenStory}
+            onOpenCombat={onOpenCombat}
+            registerSave={registerEncounterSaver}
+            onEncounterDirtyChange={markEncounterDirty}
+            onEncounterCountChange={updateEncounterCount}
+            onSaveTemplate={() => saveTemplate(item)}
+            onDelete={() => remove(item)}
+            onSave={() => save(item)}
+          />
+        ))}
         {!visible.length &&
           (sessions.length ? (
             <Empty>No sessions match this search.</Empty>
@@ -669,43 +411,13 @@ export function SessionsScreen({
             </Empty>
           ))}
       </Section>
-      <Dialog open={templatesOpen} onOpenChange={setTemplatesOpen}>
-        <DialogContent className="border-white/10 bg-[#151820] text-stone-100">
-          <DialogHeader>
-            <DialogTitle>Session templates</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2">
-            {templates.map((template) => (
-              <div
-                key={template.id}
-                className="flex items-center gap-2 rounded-lg border border-white/10 p-3"
-              >
-                <button
-                  className="min-w-0 flex-1 truncate text-left hover:text-amber-200"
-                  onClick={() => applyTemplate(template)}
-                >
-                  {template.name}
-                </button>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  onClick={async () => {
-                    await deleteSessionTemplate(template.id);
-                    setTemplates((all) =>
-                      all.filter(({ id }) => id !== template.id),
-                    );
-                  }}
-                >
-                  <Trash2 />
-                </Button>
-              </div>
-            ))}
-            {!templates.length && (
-              <p className="text-sm text-stone-400">No templates saved yet.</p>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
+      <SessionTemplatesDialog
+        open={templatesOpen}
+        onOpenChange={setTemplatesOpen}
+        templates={templates}
+        onApply={applyTemplate}
+        onDelete={deleteTemplate}
+      />
     </>
   );
 }
