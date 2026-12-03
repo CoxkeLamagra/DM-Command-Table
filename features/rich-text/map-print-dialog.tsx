@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { createPortal } from "react-dom";
 import { Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,16 +14,27 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
-  bestOrientation,
   normalizeGrid,
   PAGE_LAYOUT,
-  planMapPrint,
-  SQUARE_MM,
+  planMapPrints,
   type MapGrid,
-  type PrintOrientation,
   type PrintPlan,
 } from "@/domain/map-print";
+import {
+  gridOrigin,
+  mm,
+  sheetCount,
+  SQUARE_MM,
+  type PrintOrientation,
+} from "@/domain/print-page";
 import { getMapGrid, saveMapGrid } from "@/features/shared/api/media";
+import {
+  ActualSizeHint,
+  linesPath,
+  PrintSheet,
+  PrintSheets,
+  ScaleBar,
+} from "@/features/shared/print-sheets";
 
 type Size = { width: number; height: number };
 type GridDraft = { size: string; offsetX: string; offsetY: string };
@@ -83,21 +93,18 @@ export function MapPrintDialog({
     };
   }, [id]);
 
-  // Print only the sheets while this dialog is open.
-  useEffect(() => {
-    document.body.classList.add("printing-map");
-    return () => document.body.classList.remove("printing-map");
-  }, []);
-
-  const grid = editing ? gridOf(draft) : saved;
-  const chosen =
-    orientation ?? (image && grid ? bestOrientation(image, grid) : "portrait");
-  const plan = useMemo(
-    () => (image && grid ? planMapPrint(image, grid, chosen) : null),
-    [image, grid, chosen],
+  // Both orientations are planned once per image and grid: the buttons show
+  // the sheet count of each and the best one is chosen until the DM picks.
+  const grid = useMemo(
+    () => (editing ? gridOf(draft) : saved),
+    [editing, draft, saved],
   );
-  const sheets = (value: PrintOrientation) =>
-    image && grid ? planMapPrint(image, grid, value).pages.length : 0;
+  const plans = useMemo(
+    () => (image && grid ? planMapPrints(image, grid) : null),
+    [image, grid],
+  );
+  const chosen = orientation ?? plans?.best ?? "portrait";
+  const plan = plans?.plans[chosen] ?? null;
 
   function setField(field: keyof GridDraft, value: string) {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -272,7 +279,7 @@ export function MapPrintDialog({
                   onClick={() => setOrientation(value)}
                 >
                   {value === "portrait" ? "Portrait" : "Landscape"} (
-                  {sheets(value)} {sheets(value) === 1 ? "sheet" : "sheets"})
+                  {sheetCount(plans?.plans[value].pages.length ?? 0)})
                 </Button>
               ))}
               <label className="ml-auto flex items-center gap-2 text-xs text-stone-400">
@@ -287,34 +294,25 @@ export function MapPrintDialog({
               The map is {plan.squaresAcross} × {plan.squaresDown} squares (
               {(plan.squaresAcross * SQUARE_MM) / 10} ×{" "}
               {(plan.squaresDown * SQUARE_MM) / 10} cm): {plan.pagesAcross} ×{" "}
-              {plan.pagesDown} = {plan.pages.length} A4{" "}
-              {plan.pages.length === 1 ? "sheet" : "sheets"} of {plan.cols} ×{" "}
-              {plan.rows} squares.
+              {plan.pagesDown} = {sheetCount(plan.pages.length, "A4")} of{" "}
+              {plan.cols} × {plan.rows} squares.
             </p>
-            <p className="text-xs text-amber-200/80">
-              In the print dialog choose scale 100% (&quot;Actual size&quot;),
-              not &quot;Fit to page&quot;, and check that the bar on a printed
-              sheet measures 5 cm.
-            </p>
+            <ActualSizeHint />
             <Button onClick={() => window.print()}>
-              <Printer /> Print {plan.pages.length}{" "}
-              {plan.pages.length === 1 ? "sheet" : "sheets"}
+              <Printer /> Print {sheetCount(plan.pages.length)}
             </Button>
           </div>
         )}
       </DialogContent>
-      {plan &&
-        image &&
-        createPortal(
-          <PrintSheets
-            src={src}
-            title={title}
-            image={image}
-            plan={plan}
-            drawGrid={drawGrid}
-          />,
-          document.body,
-        )}
+      {plan && image && (
+        <MapSheets
+          src={src}
+          title={title}
+          image={image}
+          plan={plan}
+          drawGrid={drawGrid}
+        />
+      )}
     </Dialog>
   );
 }
@@ -337,13 +335,18 @@ function MapPreview({
   onLoad: (size: Size) => void;
   onPick?: (x: number, y: number) => void;
 }) {
-  const lines: number[][] = [];
-  if (image && grid && showGrid && image.width / grid.size < 400) {
+  // One path for all grid lines: hundreds of <line> elements re-rendered on
+  // every keystroke made adjusting the grid slow on large maps.
+  const gridPath = useMemo(() => {
+    if (!image || !grid || !showGrid || image.width / grid.size >= 400)
+      return "";
+    const lines: number[][] = [];
     for (let x = grid.offsetX; x <= image.width; x += grid.size)
       lines.push([x, 0, x, image.height]);
     for (let y = grid.offsetY; y <= image.height; y += grid.size)
       lines.push([0, y, image.width, y]);
-  }
+    return linesPath(lines);
+  }, [image, grid, showGrid]);
   const stroke = image ? Math.max(image.width, image.height) / 500 : 1;
   return (
     <div className="flex justify-center rounded-lg bg-black/30 p-2">
@@ -375,18 +378,15 @@ function MapPreview({
             preserveAspectRatio="none"
             aria-hidden
           >
-            {lines.map(([x1, y1, x2, y2], index) => (
-              <line
-                key={index}
-                x1={x1}
-                y1={y1}
-                x2={x2}
-                y2={y2}
+            {gridPath && (
+              <path
+                d={gridPath}
+                fill="none"
                 stroke="#fbbf24"
                 strokeOpacity={0.8}
                 strokeWidth={stroke}
               />
-            ))}
+            )}
             {plan &&
               grid &&
               plan.pages.map((page) => (
@@ -422,7 +422,7 @@ function MapPreview({
 }
 
 /** The A4 sheets themselves: hidden on screen, the only thing printed. */
-function PrintSheets({
+function MapSheets({
   src,
   title,
   image,
@@ -438,9 +438,22 @@ function PrintSheets({
   const layout = PAGE_LAYOUT[plan.orientation];
   const areaWidth = plan.cols * SQUARE_MM;
   const areaHeight = plan.rows * SQUARE_MM;
-  const left = (layout.width - areaWidth) / 2;
-  const top = (layout.height - areaHeight) / 2;
-  const mm = (value: number) => `${value}mm`;
+  const { left, top } = gridOrigin(layout, plan.cols, plan.rows);
+  // Print grid lines on the squares of one sheet; the same on every sheet.
+  const gridPath = linesPath([
+    ...Array.from({ length: plan.cols + 1 }, (_, n) => [
+      n * SQUARE_MM,
+      0,
+      n * SQUARE_MM,
+      areaHeight,
+    ]),
+    ...Array.from({ length: plan.rows + 1 }, (_, n) => [
+      0,
+      n * SQUARE_MM,
+      areaWidth,
+      n * SQUARE_MM,
+    ]),
+  ]);
   const mark = (style: CSSProperties) => (
     <span
       style={{ position: "absolute", background: "#000", ...style }}
@@ -448,13 +461,12 @@ function PrintSheets({
     />
   );
   return (
-    <div className="map-print-sheets">
-      <style>{`@page { size: A4 ${plan.orientation}; margin: 0; }`}</style>
+    <PrintSheets className="map-print-sheets" orientation={plan.orientation}>
       {plan.pages.map((page, index) => (
-        <section
+        <PrintSheet
           key={page.label}
-          className="map-print-sheet"
-          style={{ width: mm(layout.width), height: mm(layout.height) }}
+          width={layout.width}
+          height={layout.height}
         >
           <p
             className="map-print-label"
@@ -495,30 +507,13 @@ function PrintSheets({
                 viewBox={`0 0 ${areaWidth} ${areaHeight}`}
                 aria-hidden
               >
-                {Array.from({ length: plan.cols + 1 }, (_, n) => (
-                  <line
-                    key={`x${n}`}
-                    x1={n * SQUARE_MM}
-                    y1={0}
-                    x2={n * SQUARE_MM}
-                    y2={areaHeight}
-                    stroke="#000"
-                    strokeOpacity={0.6}
-                    strokeWidth={0.2}
-                  />
-                ))}
-                {Array.from({ length: plan.rows + 1 }, (_, n) => (
-                  <line
-                    key={`y${n}`}
-                    x1={0}
-                    y1={n * SQUARE_MM}
-                    x2={areaWidth}
-                    y2={n * SQUARE_MM}
-                    stroke="#000"
-                    strokeOpacity={0.6}
-                    strokeWidth={0.2}
-                  />
-                ))}
+                <path
+                  d={gridPath}
+                  fill="none"
+                  stroke="#000"
+                  strokeOpacity={0.6}
+                  strokeWidth={0.2}
+                />
               </svg>
             )}
           </div>
@@ -543,17 +538,12 @@ function PrintSheets({
               </span>,
             ]),
           )}
-          <div
-            className="map-print-scale"
-            style={{
-              left: mm(left + 5),
-              top: mm(top + areaHeight + Math.min(4, (top - 4) / 2)),
-            }}
-          >
-            <span style={{ width: mm(50) }} />5 cm: check before cutting
-          </div>
-        </section>
+          <ScaleBar
+            left={left + 5}
+            top={top + areaHeight + Math.min(4, (top - 4) / 2)}
+          />
+        </PrintSheet>
       ))}
-    </div>
+    </PrintSheets>
   );
 }

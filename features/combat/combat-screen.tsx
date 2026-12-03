@@ -12,8 +12,9 @@ import {
   type ZeroHpPolicy,
 } from "@/domain/combat";
 import { applyHitPointChange } from "@/domain/combat-runtime";
-import { combatTokenGroups, monsterTokenUrl } from "@/domain/token-print";
+import { combatTokenGroups } from "@/domain/token-print";
 import { TokenPrintDialog } from "@/features/bestiary/token-print-dialog";
+import { withBestiaryTokens } from "@/features/bestiary/token-sources";
 import type { Combat, Combatant, MonsterSummary, Player } from "@/domain/types";
 import {
   commandCombat,
@@ -501,25 +502,9 @@ export function CombatScreen({
       />
       {printingTokens && (
         <TokenPrintDialog
+          // Combatants added before snapshots: read the Bestiary entry.
           load={() =>
-            Promise.all(
-              combatTokenGroups(combat.combatants).map(async (group) => {
-                if ((group.tokenUrl && group.type) || !group.monsterId)
-                  return group;
-                // Combatants added before snapshots: read the Bestiary entry.
-                const monster = await getMonster(
-                  campaignId,
-                  group.monsterId,
-                ).catch(() => null);
-                return monster
-                  ? {
-                      ...group,
-                      type: group.type || monster.type,
-                      tokenUrl: group.tokenUrl ?? monsterTokenUrl(monster),
-                    }
-                  : group;
-              }),
-            )
+            withBestiaryTokens(campaignId, combatTokenGroups(combat.combatants))
           }
           onClose={() => setPrintingTokens(false)}
         />

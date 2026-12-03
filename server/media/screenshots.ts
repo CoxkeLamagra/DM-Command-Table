@@ -366,9 +366,29 @@ function screenshotPath(filename: string) {
 }
 
 /**
+ * The stored print grid of an image the caller can open, and whether the
+ * caller may change it: its uploader, an administrator, or the owner or an
+ * editor of a campaign that shows it. One statement answers both, with the
+ * same access rule as `screenshotFile`.
+ */
+function gridAccess(
+  database: DatabaseSync,
+  id: string,
+  userId: string,
+  admin: boolean,
+): { grid: string | null; canEdit: boolean } | null {
+  const row = statement(
+    database,
+    `SELECT s.map_grid AS grid, (?1=1 OR s.uploaded_by=?2 OR EXISTS (SELECT 1 FROM screenshot_references r JOIN campaigns c ON c.id=r.campaign_id LEFT JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=?2 WHERE r.screenshot_id=s.id AND (c.owner_id=?2 OR m.user_id=?2))) AS canOpen, (?1=1 OR s.uploaded_by=?2 OR EXISTS (SELECT 1 FROM screenshot_references r JOIN campaigns c ON c.id=r.campaign_id LEFT JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=?2 WHERE r.screenshot_id=s.id AND (c.owner_id=?2 OR m.role='editor'))) AS canEdit FROM screenshots s WHERE s.id=?3`,
+  ).get(admin ? 1 : 0, userId, id) as
+    { grid: string | null; canOpen: number; canEdit: number } | undefined;
+  if (!row || row.canOpen !== 1) return null;
+  return { grid: row.grid, canEdit: row.canEdit === 1 };
+}
+
+/**
  * The print grid of an image the caller can open (`null` grid when none is
- * set) and whether the caller may change it: its uploader, an administrator,
- * or the owner or an editor of a campaign that shows it.
+ * set) and whether the caller may change it.
  */
 export function screenshotGrid(
   database: DatabaseSync,
@@ -376,20 +396,15 @@ export function screenshotGrid(
   userId: string,
   admin: boolean,
 ): { grid: MapGrid | null; canEdit: boolean } | null {
-  if (!screenshotFile(database, id, userId, admin)) return null;
-  const row = statement(
-    database,
-    `SELECT s.map_grid AS grid, (?=1 OR s.uploaded_by=? OR EXISTS (SELECT 1 FROM screenshot_references r JOIN campaigns c ON c.id=r.campaign_id LEFT JOIN campaign_members m ON m.campaign_id=c.id AND m.user_id=? WHERE r.screenshot_id=s.id AND (c.owner_id=? OR m.role='editor'))) AS canEdit FROM screenshots s WHERE s.id=?`,
-  ).get(admin ? 1 : 0, userId, userId, userId, id) as
-    { grid: string | null; canEdit: number } | undefined;
-  if (!row) return null;
+  const access = gridAccess(database, id, userId, admin);
+  if (!access) return null;
   let grid: MapGrid | null = null;
   try {
-    grid = row.grid ? normalizeGrid(JSON.parse(row.grid)) : null;
+    grid = access.grid ? normalizeGrid(JSON.parse(access.grid)) : null;
   } catch {
     grid = null;
   }
-  return { grid, canEdit: row.canEdit === 1 };
+  return { grid, canEdit: access.canEdit };
 }
 
 /** Sets or clears an image's print grid; false when the caller may not. */
@@ -400,8 +415,7 @@ export function saveScreenshotGrid(
   admin: boolean,
   grid: MapGrid | null,
 ): boolean {
-  const current = screenshotGrid(database, id, userId, admin);
-  if (!current?.canEdit) return false;
+  if (!gridAccess(database, id, userId, admin)?.canEdit) return false;
   statement(database, "UPDATE screenshots SET map_grid=? WHERE id=?").run(
     grid ? JSON.stringify(grid) : null,
     id,
