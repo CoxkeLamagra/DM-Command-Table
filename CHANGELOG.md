@@ -8,6 +8,13 @@ The supported DM Command Table release history starts at v11.
 - **Restoring a download**: extract the archive and pass the folder inside to `restore-local.mjs`, as described in the operations guide.
 - **Existing servers need no manual step**: update from the Administration page as usual. New administrator-only routes `/api/admin/backups` and `/api/admin/backups/:name`; no schema, helper or Nginx change.
 
+## 12.15.0 — 2026-12-04
+
+- **Recent errors in Administration**: a new **Recent errors** tab lists the last 200 server errors since the server started, newest first. Open one to see the request, the account, the request id and the stack trace. **Clear** empties the list; the system journal keeps everything.
+- **Server logging**: the server now logs every API request (method, path, status, duration, account) and every unexpected error with its stack as one JSON line each, which systemd stores in the journal. Failed sign-ins are logged as warnings. Read them with `journalctl -u dm-command-table`, or only the errors with `journalctl -u dm-command-table -p err`. Passwords, tokens and cookies are never logged.
+- **Request ids**: every API response carries an `x-request-id` header, and an unexpected error now returns its request id, so an error a player reports can be found in the log.
+- **Existing servers need no manual step**: update from the Administration page as usual. `LOG_LEVEL` (default `info`) is optional; set it to `warn` to skip per-request lines. No schema or helper change; one new admin-only route, `/api/admin/logs`.
+
 ## 12.14.1 — 2026-12-04
 
 - **Maintenance (no change for users)**: the type checker moves to TypeScript 7 and the linter to ESLint 10. TypeScript 7 runs `pnpm typecheck` and the update build's type check; tools that still need the classic TypeScript compiler interface (Next.js's build check, typescript-eslint and the API contract test) use TypeScript 6 alongside it. Neither upgrade found new problems in the code.
