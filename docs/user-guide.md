@@ -152,6 +152,16 @@ Imported monster data belongs to the current campaign and remains editable after
 - Format rich text with headings, read-aloud boxes, lists, bold, italic, underline, and text colors. A read-aloud box is labelled "Read aloud" and set apart with a gold border, for text you read to the players.
 - Reuse uploaded screenshots from the local library; images scale automatically to the available browser width.
 
+### Rules lookup
+
+Press **/** on any screen (outside a text field), or choose **Rules lookup** in the sidebar, to open the lookup beside the page. Type part of a name: matching is forgiving ("fbal" finds Fireball, "leomund" finds Leomund's Tiny Hut) and **Enter** opens the best match. **All / Spells / Items / Conditions** narrows the kind; with Spells you can filter by level, school and class, with Items by rarity and type, and filters work without any text too ("every level 3 Wizard spell"). An entry shows its rules text and details; spells, items and conditions named in it are links. **Esc** or the back arrow returns to the previous entry, then closes the lookup.
+
+The edition menu at the top chooses between **2024 rules** (the default), **2014 rules** and **Both editions**. A rule reprinted in the 2024 books appears once, in your edition's printing; a link to the other printing (an older adventure linking the 2014 Fireball) also opens your edition's. Rules that exist in only one book are always shown. Pin entries with the star to list them when the search is empty. The edition and pinned entries are kept in this browser.
+
+Spell names in a monster's spellcasting lines (**At will:**, **1/day each:**, **Level 3 (3 slots):**) open the lookup, in the Bestiary and in Combat. Over a Bestiary entry the lookup takes the keyboard until you close it. In **Combat** it stays open beside the initiative list and the single-key shortcuts keep working outside it. Hover over or focus a condition on a combatant to read its rules, and click it to open them in the lookup.
+
+The lookup reads the server's local 5etools copy (see [Bestiary import sources](operations.md#bestiary-import-sources)). Without one it says there is nothing to look up.
+
 ### Live combat tracking
 
 Each combatant has independent temporary HP, concentration, death-save successes/failures and resource counters. **Damage** consumes temporary HP first; **Heal** respects maximum HP and clears death-save counters when HP becomes positive. **Undo HP change** restores both HP and the affected runtime state. Direct HP inputs are manual overrides. Temporary HP is set explicitly and does not stack automatically. Concentration damage prompts display a check DC; roll and clear concentration manually. Death-save counters do not automatically roll, stabilize or kill a creature.

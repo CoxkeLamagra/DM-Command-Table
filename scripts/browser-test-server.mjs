@@ -260,6 +260,25 @@ database
     now + 24 * 60 * 60 * 1000,
     now,
   );
+// The rules lookup spec gets a ready-made session for the same reason.
+const rulesUser = crypto.randomUUID();
+database
+  .prepare(
+    "INSERT INTO users(id,display_name,username,password_hash,is_admin,created_at,updated_at) VALUES(?,'Rules tester','browser-rules',?,0,?,?)",
+  )
+  .run(rulesUser, await hashPassword("browser-test-pass"), now, now);
+database
+  .prepare(
+    "INSERT INTO local_sessions(token_hash,user_id,expires_at,created_at) VALUES(?,?,?,?)",
+  )
+  .run(
+    createHash("sha256")
+      .update("browser-rules-session-token-000000000000000")
+      .digest("hex"),
+    rulesUser,
+    now + 24 * 60 * 60 * 1000,
+    now,
+  );
 database.close();
 const child = spawn(process.execPath, [".next/standalone/server.js"], {
   stdio: "inherit",

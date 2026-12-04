@@ -1,0 +1,105 @@
+{
+  "spell": [
+    {
+      "name": "Fireball",
+      "source": "PHB",
+      "reprintedAs": ["Fireball|XPHB"],
+      "level": 3,
+      "school": "V",
+      "time": [{ "number": 1, "unit": "action" }],
+      "range": {
+        "type": "point",
+        "distance": { "type": "feet", "amount": 150 }
+      },
+      "components": {
+        "v": true,
+        "s": true,
+        "m": "a tiny ball of bat guano and sulfur"
+      },
+      "duration": [{ "type": "instant" }],
+      "entries": [
+        "Each creature in a 20-foot-radius sphere must make a Dexterity saving throw. A target takes {@damage 8d6} fire damage on a failed save."
+      ],
+      "entriesHigherLevel": [
+        {
+          "type": "entries",
+          "name": "At Higher Levels",
+          "entries": [
+            "The damage increases by {@scaledamage 8d6|3-9|1d6} for each slot level above 3rd."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Fireball",
+      "source": "XPHB",
+      "level": 3,
+      "school": "V",
+      "time": [{ "number": 1, "unit": "action" }],
+      "range": {
+        "type": "point",
+        "distance": { "type": "feet", "amount": 150 }
+      },
+      "components": {
+        "v": true,
+        "s": true,
+        "m": "a ball of bat guano and sulfur"
+      },
+      "duration": [{ "type": "instant" }],
+      "entries": [
+        "Each creature in a 20-foot-radius {@variantrule Sphere [Area of Effect]|XPHB|Sphere} makes a Dexterity saving throw, taking {@damage 8d6} Fire damage on a failed save."
+      ]
+    },
+    {
+      "name": "Hold Person",
+      "source": "PHB",
+      "level": 2,
+      "school": "E",
+      "time": [{ "number": 1, "unit": "action" }],
+      "range": {
+        "type": "point",
+        "distance": { "type": "feet", "amount": 60 }
+      },
+      "components": {
+        "v": true,
+        "s": true,
+        "m": { "text": "a small, straight piece of iron" }
+      },
+      "duration": [
+        {
+          "type": "timed",
+          "duration": { "type": "minute", "amount": 1 },
+          "concentration": true
+        }
+      ],
+      "entries": [
+        "Choose a humanoid. It must succeed on a Wisdom saving throw or be {@condition paralyzed} for the duration.",
+        {
+          "type": "list",
+          "items": [
+            "It can repeat the save at the end of each of its turns.",
+            "On a success, the spell ends."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Mage Hand",
+      "source": "PHB",
+      "level": 0,
+      "school": "C",
+      "meta": { "ritual": false },
+      "time": [{ "number": 1, "unit": "action" }],
+      "range": {
+        "type": "point",
+        "distance": { "type": "feet", "amount": 30 }
+      },
+      "components": { "v": true, "s": true },
+      "duration": [
+        { "type": "timed", "duration": { "type": "minute", "amount": 1 } }
+      ],
+      "entries": ["A spectral, floating hand appears."]
+    },
+    { "name": 42, "source": "PHB" }
+  ]
+}

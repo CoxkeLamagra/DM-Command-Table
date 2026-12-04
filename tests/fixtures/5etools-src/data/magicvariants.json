@@ -1,0 +1,18 @@
+{
+  "magicvariant": [
+    {
+      "name": "+1 Weapon",
+      "type": "GV|DMG",
+      "requires": [{ "weapon": true }],
+      "inherits": {
+        "namePrefix": "+1 ",
+        "source": "DMG",
+        "rarity": "uncommon",
+        "bonusWeapon": "+1",
+        "entries": [
+          "You have a {=bonusWeapon} bonus to attack and damage rolls made with this magic weapon."
+        ]
+      }
+    }
+  ]
+}

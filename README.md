@@ -4,7 +4,7 @@ DM Command Table is a self-hosted web application for Dungeon Masters. It keeps 
 
 You run it on your own server, typically a small Debian LXC container on your home network, and use it from any browser. Your accounts and campaign data stay on that server; nothing is stored in the cloud.
 
-Current release: **12.16.0**. See the [Changelog](CHANGELOG.md).
+Current release: **12.17.0**. See the [Changelog](CHANGELOG.md).
 
 ## What you can do with it
 
@@ -19,6 +19,7 @@ The application is organised into sections in the sidebar.
 | **Bestiary**       | The campaign's monsters, each with a visual stat block (AC, HP, speed, abilities, traits, actions, spellcasting) and token image. Create monsters by hand or import them from 5etools data, then edit every field.                                                                                        |
 | **Combat**         | The live encounter tracker: initiative and turn order, rounds, HP with damage/heal/undo, temporary HP, conditions with timed expiry and saving-throw prompts, concentration, death saves, legendary actions, spell slots and other resource counters. Load a prepared encounter or add combatants ad hoc. |
 | **Search**         | Full-text search across sessions, stories, players, NPCs and monsters, with highlighted matches that open the exact record.                                                                                                                                                                               |
+| **Rules lookup**   | Press **/** anywhere to look up a spell, item or condition from the local 5etools copy, in the 2014 or 2024 rules, with filters and pinned favourites. Spells in stat blocks and conditions in Combat link straight to it.                                                                                |
 | **Account**        | Your profile and password.                                                                                                                                                                                                                                                                                |
 | **Administration** | For administrators only: application and 5etools updates, server settings, user accounts and the screenshot library.                                                                                                                                                                                      |
 
@@ -94,7 +95,7 @@ Open the container console as **root** and run:
 set -euo pipefail
 apt-get update
 apt-get install -y ca-certificates curl
-curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.16.0/deploy/debian-13/install-dm-command-table \
+curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.17.0/deploy/debian-13/install-dm-command-table \
   -o /root/install-dm-command-table
 bash /root/install-dm-command-table
 ```

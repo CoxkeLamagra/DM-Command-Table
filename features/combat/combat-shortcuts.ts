@@ -147,12 +147,19 @@ export function isTextEntry(target: EventTarget | null) {
   return false;
 }
 
-/** An open dialog or menu owns the keyboard, so shortcuts stand aside. */
+/**
+ * An open dialog or menu owns the keyboard, so shortcuts stand aside. The
+ * rules lookup is a side panel (`aria-modal="false"`): Combat keeps its
+ * shortcuts while it is open, except for keys pressed inside it.
+ */
 function overlayOpen() {
   return !!document.querySelector(
-    '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+    '[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"], [role="menu"], [role="listbox"]',
   );
 }
+
+const insidePanel = (target: EventTarget | null) =>
+  target instanceof Element && !!target.closest('[aria-modal="false"]');
 
 export function useCombatShortcuts({
   editable,
@@ -188,7 +195,12 @@ export function useCombatShortcuts({
         return;
       }
       if (modifier || event.altKey) return;
-      if (isTextEntry(event.target) || overlayOpen()) return;
+      if (
+        isTextEntry(event.target) ||
+        insidePanel(event.target) ||
+        overlayOpen()
+      )
+        return;
       const action = shortcutForKey(event);
       if (!action) return;
       const shortcut = COMBAT_SHORTCUTS.find((item) => item.action === action);

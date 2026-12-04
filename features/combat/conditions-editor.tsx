@@ -5,6 +5,7 @@ import { ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConditionIcon, DEFAULT_CONDITIONS } from "./condition-icons";
+import { ConditionRule } from "@/features/reference/condition-rules";
 import type { CombatCondition, Combatant } from "@/domain/encounters";
 type Props = {
   combatant: Combatant;
@@ -59,7 +60,9 @@ export function ConditionsEditor({ combatant, editable, update }: Props) {
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <ConditionIcon name={entry.name} />
-                  <strong>{entry.name}</strong>
+                  <ConditionRule name={entry.name}>
+                    <strong>{entry.name}</strong>
+                  </ConditionRule>
                   <span>
                     {entry.remainingTurns === null
                       ? entry.requiresSave

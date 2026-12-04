@@ -2,6 +2,13 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.17.0 — 2026-12-04
+
+- **Rules lookup**: press **/** on any screen, or choose **Rules lookup** in the sidebar, to search the spells, magic and mundane items and conditions of the server's local 5etools copy without leaving what you are doing. Search is forgiving ("fbal" finds Fireball), Enter opens the best match, and filters narrow spells by level, school and class and items by rarity and type. Each entry shows its full rules text (casting time, range, components and duration; damage, properties, weight and value), and spells, items and conditions named in that text are links. Pin entries with the star to keep them at the top of the lookup; Esc goes back, then closes.
+- **2014 or 2024 rules**: choose the edition at the top of the lookup (2024 by default). Where a rule was reprinted in the 2024 books, the lookup shows the printing for your edition, so there is one Fireball and one Prone, not two; **Both editions** shows every printing. Your choice and your pinned entries are kept in this browser.
+- **Links in context**: spell names in a monster's spellcasting ("At will:", "1/day each:", "Level 3 (3 slots):") open the lookup, in the Bestiary and in Combat. In **Combat**, a condition on a combatant shows its rules as a tooltip and opens them on click; Concentrating shows Concentration. The lookup stays open beside the initiative list, and the Combat shortcuts keep working.
+- **Existing servers need no manual step**: update from the Administration page as usual. The lookup reads the 5etools copy the Bestiary import already uses (spells, `items.json`, `items-base.json`, `magicvariants.json` and `conditionsdiseases.json`) and refreshes itself when **5etools bestiary and tokens** updates it; nothing is imported or stored in the database. Without a local copy the lookup says so. New read-only routes `/api/reference`, `/api/reference/search`, `/api/reference/entry` and `/api/reference/conditions`; no schema, helper or Nginx change.
+
 ## 12.16.0 — 2026-12-04
 
 - **Backups in Administration**: a new **Backups** tab lists the server's backups with their date, size and number of screenshots. **Create backup** makes and verifies a new one on the spot while the application keeps running, **Download** saves a backup to your computer as a `.tar.gz` archive, and **Delete** removes one after you confirm. A new backup, daily or made here, still keeps the newest 14 (`DM_COMMAND_TABLE_BACKUP_KEEP`) and removes older ones.

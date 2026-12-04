@@ -30,6 +30,10 @@ import { clearUserDrafts } from "../shared/draft-storage";
 import { CampaignScreen } from "../campaigns/campaign-screen";
 import { AdventureImportDialog } from "../campaigns/adventure-import";
 import { AuthScreen } from "../identity/auth-screen";
+import {
+  ReferenceProvider,
+  RulesLookupButton,
+} from "../reference/reference-drawer";
 const SessionsScreen = dynamic(
   () =>
     import("../sessions/sessions-screen").then(
@@ -272,384 +276,394 @@ export function Shell() {
     : navigation;
 
   return (
-    <div className="min-h-screen bg-[#0b0d12] text-[#f5f0e5]">
-      <Toaster
-        theme="dark"
-        position="top-center"
-        className="workspace-notifications"
-        closeButton
-      />
-      <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-white/10 bg-[#0b0d12]/95 px-4 backdrop-blur lg:hidden">
-        <Button
-          size="icon"
-          variant="ghost"
-          onClick={() => setMenuOpen(true)}
-          aria-label="Open menu"
-        >
-          <Menu />
-        </Button>
-        <span className="font-serif text-lg">DM Command Table</span>
-      </header>
-      <aside
-        id="workspace-sidebar"
-        aria-label="Workspace menu"
-        className={`${sidebarCollapsed ? "lg:w-20" : "lg:w-72"} ${menuOpen ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-white/10 bg-[#10131a] transition-transform lg:translate-x-0`}
-      >
-        <div
-          className={`flex h-20 items-center gap-3 border-b border-white/10 px-4 ${sidebarCollapsed ? "lg:justify-center lg:px-3" : ""}`}
-        >
-          <span
-            className={`grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground ${labelClass}`}
-          >
-            <Swords />
-          </span>
-          <div className={`min-w-0 flex-1 ${labelClass}`}>
-            <p className="whitespace-nowrap font-serif text-lg leading-tight">
-              DM Command Table
-            </p>
-            <p className="text-xs text-stone-400">Campaign workspace</p>
-          </div>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className="hidden shrink-0 lg:inline-flex"
-            onClick={toggleSidebar}
-            aria-label={sidebarCollapsed ? "Expand menu" : "Collapse menu"}
-            title={sidebarCollapsed ? "Expand menu" : "Collapse menu"}
-            aria-expanded={!sidebarCollapsed}
-            aria-controls="workspace-sidebar"
-          >
-            {sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-          </Button>
-          <Button
-            className="lg:hidden"
-            size="icon-sm"
-            variant="ghost"
-            onClick={() => setMenuOpen(false)}
-            aria-label="Close menu"
-          >
-            <X />
-          </Button>
-        </div>
-        <div className="border-b border-white/10 p-4">
-          {sidebarCollapsed && (
-            <Button
-              variant="ghost"
-              className="hidden w-full lg:flex"
-              aria-label="Choose campaign"
-              title={`Choose campaign: ${workspace.current?.name ?? "No campaign"}`}
-              onClick={toggleSidebar}
-            >
-              <BookOpen />
-            </Button>
-          )}
-          <div className={labelClass}>
-            <label
-              className="text-xs uppercase tracking-wider text-stone-400"
-              htmlFor="campaign"
-            >
-              Campaign
-            </label>
-            <select
-              id="campaign"
-              className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#191d27] px-3 text-sm"
-              value={workspace.currentId}
-              onChange={(event) => {
-                if (!confirmDiscardChanges()) return;
-                resetRecordTargets();
-                workspace.setCurrentId(event.target.value);
-                setSection("campaign");
-                setMenuOpen(false);
-              }}
-            >
-              {workspace.campaigns.map((campaign) => (
-                <option key={campaign.id} value={campaign.id}>
-                  {campaign.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Button
-            variant="outline"
-            aria-label="New campaign"
-            title="New campaign"
-            className={`mt-2 w-full ${sidebarCollapsed ? "lg:px-0" : ""}`}
-            onClick={() => {
-              if (!confirmDiscardChanges()) return;
-              void workspace.createCampaign().then(() => {
-                resetRecordTargets();
-                setSection("campaign");
-                setMenuOpen(false);
-              });
-            }}
-          >
-            <Plus />
-            <span className={labelClass}>New campaign</span>
-          </Button>
-          <Button
-            variant="outline"
-            aria-label="New campaign from adventure"
-            title="New campaign from adventure"
-            className={`mt-2 w-full ${sidebarCollapsed ? "lg:px-0" : ""}`}
-            onClick={() => {
-              if (!confirmDiscardChanges()) return;
-              setAdventureOpen(true);
-            }}
-          >
-            <BookMarked />
-            <span className={labelClass}>From adventure</span>
-          </Button>
-          <AdventureImportDialog
-            open={adventureOpen}
-            onOpenChange={setAdventureOpen}
-            onCreated={(campaign) => {
-              workspace.addCampaign(campaign);
-              resetRecordTargets();
-              setSection("campaign");
-              setMenuOpen(false);
-            }}
-          />
-        </div>
-        <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              aria-label={item.label}
-              title={item.label}
-              aria-current={section === item.id ? "page" : undefined}
-              onClick={() => {
-                if (section === item.id) {
-                  setMenuOpen(false);
-                  return;
-                }
-                if (!confirmDiscardChanges()) return;
-                resetRecordTargets();
-                setSection(item.id);
-                setMenuOpen(false);
-              }}
-              className={`flex w-full items-center gap-3 rounded-lg ${sidebarCollapsed ? "lg:justify-center" : ""} px-3 py-2.5 text-left text-sm transition ${section === item.id ? "bg-primary text-primary-foreground" : "text-stone-400 hover:bg-white/5 hover:text-stone-100"}`}
-            >
-              <item.icon className="size-4" />
-              <span className={labelClass}>{item.label}</span>
-            </button>
-          ))}
-          {!!workspace.archivedCampaigns.length && (
-            <div className="mt-5 border-t border-white/10 pt-4">
-              <p
-                className={`px-3 text-xs uppercase tracking-wider text-stone-400 ${labelClass}`}
-              >
-                Archived
-              </p>
-              {workspace.archivedCampaigns.map((campaign) => (
-                <button
-                  key={campaign.id}
-                  type="button"
-                  aria-label={`Restore ${campaign.name}`}
-                  title={`Restore ${campaign.name}`}
-                  className="mt-1 flex w-full items-center gap-2 rounded px-3 py-2 text-left text-xs text-stone-400 hover:bg-white/5"
-                  onClick={() => {
-                    if (confirmDiscardChanges())
-                      void workspace.restoreCampaign(campaign);
-                  }}
-                >
-                  <ArchiveRestore className="size-3.5 shrink-0" />
-                  <span className={labelClass}>Restore {campaign.name}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </nav>
-        <div className="border-t border-white/10 p-4">
-          <div className="flex items-center gap-2">
-            <p
-              className={`min-w-0 flex-1 truncate text-sm ${labelClass}`}
-              title={workspace.user?.username}
-            >
-              {workspace.user?.username}
-            </p>
-            <Button
-              variant="ghost"
-              className={`shrink-0 ${sidebarCollapsed ? "lg:w-full lg:justify-center lg:px-0" : ""}`}
-              aria-label="Sign out"
-              title="Sign out"
-              onClick={() => {
-                if (confirmDiscardChanges())
-                  void (async () => {
-                    const userId = workspace.user?.userId;
-                    await workspace.signOut();
-                    if (userId) {
-                      try {
-                        clearUserDrafts(localStorage, userId);
-                      } catch {}
-                    }
-                  })();
-              }}
-            >
-              <LogOut />
-              <span className={labelClass}>Sign out</span>
-            </Button>
-          </div>
-          <a
-            href="https://github.com/CoxkeLamagra/DM-Command-Table"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`Version ${APPLICATION_VERSION} — GitHub repository`}
-            className="mt-2 block rounded text-xs text-stone-400 hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-amber-300"
-          >
-            <span className={labelClass}>Version {APPLICATION_VERSION}</span>
-            {sidebarCollapsed && (
-              <span
-                className="hidden text-center lg:block"
-                title={`Version ${APPLICATION_VERSION}`}
-              >
-                v{APPLICATION_VERSION}
-              </span>
-            )}
-          </a>
-        </div>
-      </aside>
-      {menuOpen && (
-        <button
-          className="fixed inset-0 z-30 bg-black/70 lg:hidden"
-          aria-label="Close menu"
-          onClick={() => setMenuOpen(false)}
+    <ReferenceProvider>
+      <div className="min-h-screen bg-[#0b0d12] text-[#f5f0e5]">
+        <Toaster
+          theme="dark"
+          position="top-center"
+          className="workspace-notifications"
+          closeButton
         />
-      )}
-      {(!sync.online || sync.updatesAvailable || sync.accessError) && (
-        <div
-          className={`fixed right-4 top-4 z-50 max-w-md rounded-xl border p-4 shadow-2xl lg:right-8 ${sync.online ? "border-amber-300/30 bg-[#272013]" : "border-red-400/30 bg-[#291617]"}`}
-          role="status"
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-white/10 bg-[#0b0d12]/95 px-4 backdrop-blur lg:hidden">
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+          >
+            <Menu />
+          </Button>
+          <span className="font-serif text-lg">DM Command Table</span>
+        </header>
+        <aside
+          id="workspace-sidebar"
+          aria-label="Workspace menu"
+          className={`${sidebarCollapsed ? "lg:w-20" : "lg:w-72"} ${menuOpen ? "translate-x-0" : "-translate-x-full"} fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-white/10 bg-[#10131a] transition-transform lg:translate-x-0`}
         >
-          <p className="font-medium">
-            {sync.accessError
-              ? "Access unavailable"
-              : !sync.online
-                ? "Server unavailable"
-                : sync.conflict
-                  ? "Save conflict detected"
-                  : "Campaign updates available"}
-          </p>
-          <p className="mt-1 text-xs text-stone-400">
-            {sync.accessError ??
-              (!sync.online
-                ? "Your unsaved edits remain open. Reconnect before saving; refreshing will discard them."
-                : "Another user or browser changed this campaign. Reload when your local edits are safe.")}
-          </p>
-          {sync.online && (
-            <Button
-              size="sm"
-              className="mt-3"
-              onClick={() =>
-                void (async () => {
-                  if (!confirmDiscardChanges()) return;
-                  await workspace.refresh();
-                  await sync.reloadLatest();
-                })()
-              }
+          <div
+            className={`flex h-20 items-center gap-3 border-b border-white/10 px-4 ${sidebarCollapsed ? "lg:justify-center lg:px-3" : ""}`}
+          >
+            <span
+              className={`grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground ${labelClass}`}
             >
-              Reload latest
+              <Swords />
+            </span>
+            <div className={`min-w-0 flex-1 ${labelClass}`}>
+              <p className="whitespace-nowrap font-serif text-lg leading-tight">
+                DM Command Table
+              </p>
+              <p className="text-xs text-stone-400">Campaign workspace</p>
+            </div>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              className="hidden shrink-0 lg:inline-flex"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? "Expand menu" : "Collapse menu"}
+              title={sidebarCollapsed ? "Expand menu" : "Collapse menu"}
+              aria-expanded={!sidebarCollapsed}
+              aria-controls="workspace-sidebar"
+            >
+              {sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
             </Button>
-          )}
-        </div>
-      )}
-      <DraftAccount.Provider value={workspace.user?.userId ?? null}>
-        <main
-          data-density="compact"
-          className={`min-h-screen p-4 sm:p-7 ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-72"} lg:p-10`}
-        >
-          {workspace.current && section === "campaign" && (
-            <CampaignScreen
-              key={`${workspace.current.id}:${workspace.current.revision}:${sync.generation}`}
-              campaign={workspace.current}
-              saving={workspace.saving}
-              saveLabel={workspace.saveLabel}
-              onSave={workspace.saveCampaign}
-              onCopy={workspace.copyCampaign}
-              onDelete={workspace.deleteCampaign}
-              onExport={workspace.exportCampaign}
-              onExportPackage={workspace.exportCampaignPackage}
-              onImport={workspace.importCampaign}
-              onOpenSession={(id) => {
+            <Button
+              className="lg:hidden"
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => setMenuOpen(false)}
+              aria-label="Close menu"
+            >
+              <X />
+            </Button>
+          </div>
+          <div className="border-b border-white/10 p-4">
+            {sidebarCollapsed && (
+              <Button
+                variant="ghost"
+                className="hidden w-full lg:flex"
+                aria-label="Choose campaign"
+                title={`Choose campaign: ${workspace.current?.name ?? "No campaign"}`}
+                onClick={toggleSidebar}
+              >
+                <BookOpen />
+              </Button>
+            )}
+            <div className={labelClass}>
+              <label
+                className="text-xs uppercase tracking-wider text-stone-400"
+                htmlFor="campaign"
+              >
+                Campaign
+              </label>
+              <select
+                id="campaign"
+                className="mt-2 h-10 w-full rounded-md border border-white/10 bg-[#191d27] px-3 text-sm"
+                value={workspace.currentId}
+                onChange={(event) => {
+                  if (!confirmDiscardChanges()) return;
+                  resetRecordTargets();
+                  workspace.setCurrentId(event.target.value);
+                  setSection("campaign");
+                  setMenuOpen(false);
+                }}
+              >
+                {workspace.campaigns.map((campaign) => (
+                  <option key={campaign.id} value={campaign.id}>
+                    {campaign.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button
+              variant="outline"
+              aria-label="New campaign"
+              title="New campaign"
+              className={`mt-2 w-full ${sidebarCollapsed ? "lg:px-0" : ""}`}
+              onClick={() => {
                 if (!confirmDiscardChanges()) return;
-                setOpenSessionId(id);
-                setSection("sessions");
+                void workspace.createCampaign().then(() => {
+                  resetRecordTargets();
+                  setSection("campaign");
+                  setMenuOpen(false);
+                });
               }}
-            />
-          )}
-          {workspace.current && section === "story" && (
-            <StoryScreen
-              key={`${workspace.current.id}:${openStoryId ?? "default"}:${sync.generation}`}
-              campaignId={workspace.current.id}
-              editable={workspace.current.role !== "viewer"}
-              initialOpenId={openStoryId}
-              onOpenSession={(id) => {
+            >
+              <Plus />
+              <span className={labelClass}>New campaign</span>
+            </Button>
+            <Button
+              variant="outline"
+              aria-label="New campaign from adventure"
+              title="New campaign from adventure"
+              className={`mt-2 w-full ${sidebarCollapsed ? "lg:px-0" : ""}`}
+              onClick={() => {
                 if (!confirmDiscardChanges()) return;
-                setOpenSessionId(id);
-                setSection("sessions");
+                setAdventureOpen(true);
+              }}
+            >
+              <BookMarked />
+              <span className={labelClass}>From adventure</span>
+            </Button>
+            <AdventureImportDialog
+              open={adventureOpen}
+              onOpenChange={setAdventureOpen}
+              onCreated={(campaign) => {
+                workspace.addCampaign(campaign);
+                resetRecordTargets();
+                setSection("campaign");
+                setMenuOpen(false);
               }}
             />
-          )}
-          {workspace.current && section === "sessions" && (
-            <SessionsScreen
-              key={`${workspace.current.id}:${openSessionId ?? "default"}:${sync.generation}`}
-              campaignId={workspace.current.id}
-              editable={workspace.current.role !== "viewer"}
-              initialOpenId={openSessionId}
-              onOpenStory={(id) => {
-                if (!confirmDiscardChanges()) return;
-                setOpenStoryId(id);
-                setSection("story");
-              }}
-              onOpenCombat={() => {
-                if (confirmDiscardChanges()) setSection("combat");
-              }}
+          </div>
+          <nav className="flex-1 space-y-1 overflow-y-auto p-3">
+            {items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-label={item.label}
+                title={item.label}
+                aria-current={section === item.id ? "page" : undefined}
+                onClick={() => {
+                  if (section === item.id) {
+                    setMenuOpen(false);
+                    return;
+                  }
+                  if (!confirmDiscardChanges()) return;
+                  resetRecordTargets();
+                  setSection(item.id);
+                  setMenuOpen(false);
+                }}
+                className={`flex w-full items-center gap-3 rounded-lg ${sidebarCollapsed ? "lg:justify-center" : ""} px-3 py-2.5 text-left text-sm transition ${section === item.id ? "bg-primary text-primary-foreground" : "text-stone-400 hover:bg-white/5 hover:text-stone-100"}`}
+              >
+                <item.icon className="size-4" />
+                <span className={labelClass}>{item.label}</span>
+              </button>
+            ))}
+            <RulesLookupButton
+              labelClass={labelClass}
+              onOpened={() => setMenuOpen(false)}
+              className={`flex w-full items-center gap-3 rounded-lg ${sidebarCollapsed ? "lg:justify-center" : ""} px-3 py-2.5 text-left text-sm text-stone-400 transition hover:bg-white/5 hover:text-stone-100`}
             />
-          )}
-          {workspace.current && section === "players" && (
-            <PlayersScreen
-              key={`${workspace.current.id}:${openPlayerId ?? "default"}:${sync.generation}`}
-              campaignId={workspace.current.id}
-              editable={workspace.current.role !== "viewer"}
-              initialOpenId={openPlayerId}
-            />
-          )}
-          {workspace.current && section === "bestiary" && (
-            <BestiaryScreen
-              key={`${workspace.current.id}:${openMonsterId ?? "default"}:${sync.generation}`}
-              campaignId={workspace.current.id}
-              editable={workspace.current.role !== "viewer"}
-              initialOpenId={openMonsterId}
-            />
-          )}
-          {workspace.current && section === "combat" && (
-            <CombatScreen
-              key={`${workspace.current.id}:${sync.generation}`}
-              campaignId={workspace.current.id}
-              editable={workspace.current.role !== "viewer"}
-            />
-          )}
-          {workspace.current && section === "search" && (
-            <SearchScreen
-              campaignId={workspace.current.id}
-              navigate={(target, id) => {
-                if (!confirmDiscardChanges()) return;
-                if (target === "sessions") setOpenSessionId(id);
-                if (target === "story") setOpenStoryId(id);
-                if (target === "players") setOpenPlayerId(id);
-                if (target === "bestiary") setOpenMonsterId(id);
-                setSection(target);
-              }}
-            />
-          )}
-          {workspace.user && section === "account" && (
-            <AccountScreen user={workspace.user} refresh={workspace.refresh} />
-          )}
-          {workspace.user?.isAdmin && section === "administration" && (
-            <AdminScreen current={workspace.user} />
-          )}
-        </main>
-      </DraftAccount.Provider>
-    </div>
+            {!!workspace.archivedCampaigns.length && (
+              <div className="mt-5 border-t border-white/10 pt-4">
+                <p
+                  className={`px-3 text-xs uppercase tracking-wider text-stone-400 ${labelClass}`}
+                >
+                  Archived
+                </p>
+                {workspace.archivedCampaigns.map((campaign) => (
+                  <button
+                    key={campaign.id}
+                    type="button"
+                    aria-label={`Restore ${campaign.name}`}
+                    title={`Restore ${campaign.name}`}
+                    className="mt-1 flex w-full items-center gap-2 rounded px-3 py-2 text-left text-xs text-stone-400 hover:bg-white/5"
+                    onClick={() => {
+                      if (confirmDiscardChanges())
+                        void workspace.restoreCampaign(campaign);
+                    }}
+                  >
+                    <ArchiveRestore className="size-3.5 shrink-0" />
+                    <span className={labelClass}>Restore {campaign.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </nav>
+          <div className="border-t border-white/10 p-4">
+            <div className="flex items-center gap-2">
+              <p
+                className={`min-w-0 flex-1 truncate text-sm ${labelClass}`}
+                title={workspace.user?.username}
+              >
+                {workspace.user?.username}
+              </p>
+              <Button
+                variant="ghost"
+                className={`shrink-0 ${sidebarCollapsed ? "lg:w-full lg:justify-center lg:px-0" : ""}`}
+                aria-label="Sign out"
+                title="Sign out"
+                onClick={() => {
+                  if (confirmDiscardChanges())
+                    void (async () => {
+                      const userId = workspace.user?.userId;
+                      await workspace.signOut();
+                      if (userId) {
+                        try {
+                          clearUserDrafts(localStorage, userId);
+                        } catch {}
+                      }
+                    })();
+                }}
+              >
+                <LogOut />
+                <span className={labelClass}>Sign out</span>
+              </Button>
+            </div>
+            <a
+              href="https://github.com/CoxkeLamagra/DM-Command-Table"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Version ${APPLICATION_VERSION} — GitHub repository`}
+              className="mt-2 block rounded text-xs text-stone-400 hover:text-amber-200 focus-visible:outline-2 focus-visible:outline-amber-300"
+            >
+              <span className={labelClass}>Version {APPLICATION_VERSION}</span>
+              {sidebarCollapsed && (
+                <span
+                  className="hidden text-center lg:block"
+                  title={`Version ${APPLICATION_VERSION}`}
+                >
+                  v{APPLICATION_VERSION}
+                </span>
+              )}
+            </a>
+          </div>
+        </aside>
+        {menuOpen && (
+          <button
+            className="fixed inset-0 z-30 bg-black/70 lg:hidden"
+            aria-label="Close menu"
+            onClick={() => setMenuOpen(false)}
+          />
+        )}
+        {(!sync.online || sync.updatesAvailable || sync.accessError) && (
+          <div
+            className={`fixed right-4 top-4 z-50 max-w-md rounded-xl border p-4 shadow-2xl lg:right-8 ${sync.online ? "border-amber-300/30 bg-[#272013]" : "border-red-400/30 bg-[#291617]"}`}
+            role="status"
+          >
+            <p className="font-medium">
+              {sync.accessError
+                ? "Access unavailable"
+                : !sync.online
+                  ? "Server unavailable"
+                  : sync.conflict
+                    ? "Save conflict detected"
+                    : "Campaign updates available"}
+            </p>
+            <p className="mt-1 text-xs text-stone-400">
+              {sync.accessError ??
+                (!sync.online
+                  ? "Your unsaved edits remain open. Reconnect before saving; refreshing will discard them."
+                  : "Another user or browser changed this campaign. Reload when your local edits are safe.")}
+            </p>
+            {sync.online && (
+              <Button
+                size="sm"
+                className="mt-3"
+                onClick={() =>
+                  void (async () => {
+                    if (!confirmDiscardChanges()) return;
+                    await workspace.refresh();
+                    await sync.reloadLatest();
+                  })()
+                }
+              >
+                Reload latest
+              </Button>
+            )}
+          </div>
+        )}
+        <DraftAccount.Provider value={workspace.user?.userId ?? null}>
+          <main
+            data-density="compact"
+            className={`min-h-screen p-4 sm:p-7 ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-72"} lg:p-10`}
+          >
+            {workspace.current && section === "campaign" && (
+              <CampaignScreen
+                key={`${workspace.current.id}:${workspace.current.revision}:${sync.generation}`}
+                campaign={workspace.current}
+                saving={workspace.saving}
+                saveLabel={workspace.saveLabel}
+                onSave={workspace.saveCampaign}
+                onCopy={workspace.copyCampaign}
+                onDelete={workspace.deleteCampaign}
+                onExport={workspace.exportCampaign}
+                onExportPackage={workspace.exportCampaignPackage}
+                onImport={workspace.importCampaign}
+                onOpenSession={(id) => {
+                  if (!confirmDiscardChanges()) return;
+                  setOpenSessionId(id);
+                  setSection("sessions");
+                }}
+              />
+            )}
+            {workspace.current && section === "story" && (
+              <StoryScreen
+                key={`${workspace.current.id}:${openStoryId ?? "default"}:${sync.generation}`}
+                campaignId={workspace.current.id}
+                editable={workspace.current.role !== "viewer"}
+                initialOpenId={openStoryId}
+                onOpenSession={(id) => {
+                  if (!confirmDiscardChanges()) return;
+                  setOpenSessionId(id);
+                  setSection("sessions");
+                }}
+              />
+            )}
+            {workspace.current && section === "sessions" && (
+              <SessionsScreen
+                key={`${workspace.current.id}:${openSessionId ?? "default"}:${sync.generation}`}
+                campaignId={workspace.current.id}
+                editable={workspace.current.role !== "viewer"}
+                initialOpenId={openSessionId}
+                onOpenStory={(id) => {
+                  if (!confirmDiscardChanges()) return;
+                  setOpenStoryId(id);
+                  setSection("story");
+                }}
+                onOpenCombat={() => {
+                  if (confirmDiscardChanges()) setSection("combat");
+                }}
+              />
+            )}
+            {workspace.current && section === "players" && (
+              <PlayersScreen
+                key={`${workspace.current.id}:${openPlayerId ?? "default"}:${sync.generation}`}
+                campaignId={workspace.current.id}
+                editable={workspace.current.role !== "viewer"}
+                initialOpenId={openPlayerId}
+              />
+            )}
+            {workspace.current && section === "bestiary" && (
+              <BestiaryScreen
+                key={`${workspace.current.id}:${openMonsterId ?? "default"}:${sync.generation}`}
+                campaignId={workspace.current.id}
+                editable={workspace.current.role !== "viewer"}
+                initialOpenId={openMonsterId}
+              />
+            )}
+            {workspace.current && section === "combat" && (
+              <CombatScreen
+                key={`${workspace.current.id}:${sync.generation}`}
+                campaignId={workspace.current.id}
+                editable={workspace.current.role !== "viewer"}
+              />
+            )}
+            {workspace.current && section === "search" && (
+              <SearchScreen
+                campaignId={workspace.current.id}
+                navigate={(target, id) => {
+                  if (!confirmDiscardChanges()) return;
+                  if (target === "sessions") setOpenSessionId(id);
+                  if (target === "story") setOpenStoryId(id);
+                  if (target === "players") setOpenPlayerId(id);
+                  if (target === "bestiary") setOpenMonsterId(id);
+                  setSection(target);
+                }}
+              />
+            )}
+            {workspace.user && section === "account" && (
+              <AccountScreen
+                user={workspace.user}
+                refresh={workspace.refresh}
+              />
+            )}
+            {workspace.user?.isAdmin && section === "administration" && (
+              <AdminScreen current={workspace.user} />
+            )}
+          </main>
+        </DraftAccount.Provider>
+      </div>
+    </ReferenceProvider>
   );
 }

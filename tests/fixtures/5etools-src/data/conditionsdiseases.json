@@ -1,0 +1,46 @@
+{
+  "condition": [
+    {
+      "name": "Paralyzed",
+      "source": "PHB",
+      "entries": [
+        {
+          "type": "list",
+          "items": [
+            "A paralyzed creature is {@condition incapacitated} and can't move or speak."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Prone",
+      "source": "PHB",
+      "reprintedAs": ["Prone|XPHB"],
+      "entries": [
+        {
+          "type": "list",
+          "items": ["A prone creature's only movement option is to crawl."]
+        }
+      ]
+    },
+    {
+      "name": "Prone",
+      "source": "XPHB",
+      "entries": [
+        "While you have the Prone condition, you experience the following effects."
+      ]
+    }
+  ],
+  "status": [
+    {
+      "name": "Concentration",
+      "source": "XPHB",
+      "entries": [
+        "Some spells and other effects require Concentration to remain active."
+      ]
+    }
+  ],
+  "disease": [
+    { "name": "Cackle Fever", "source": "DMG", "entries": ["Not a condition."] }
+  ]
+}
