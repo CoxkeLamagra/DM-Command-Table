@@ -107,7 +107,7 @@ If HP or AC is not set, the combat tracker uses `10` when that player is added t
 ### Bestiary
 
 - Create monsters manually and assign a name.
-- Record type, challenge rating, AC, HP, speed, ability scores, actions and traits, spellcasting details, and spell slots.
+- Record type, challenge rating, AC, HP, speed, the six ability scores (as numbers), actions and traits, spellcasting details, and spell slots. The stat block shows XP and proficiency bonus for the challenge rating.
 - Open a monster's full stat block and edit every field.
 - Open and edit monsters directly from the searchable list.
 - Delete individual monsters.

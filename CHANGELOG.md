@@ -2,6 +2,13 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.14.0 — 2026-12-04
+
+- **Ability scores as numbers**: in the **Bestiary** editor, STR to CHA are now six number fields instead of a text box; the old box stays as **Ability score notes** for anything else. The stat block shows XP and proficiency bonus next to the challenge rating, e.g. "Challenge 3 (700 XP; PB +2)".
+- **Structured monster numbers**: every monster now also stores its CR value and XP, proficiency bonus, saving throws, skills, initiative, hit dice, passive Perception and each attack or save action with its to-hit, save DC, damage dice and recharge. They are worked out from the stat block whenever it is saved, and are the groundwork for a dice roller and encounter difficulty.
+- **Cleaner 2024 monsters**: 2024-format (XMM) monsters now import with readable actions ("Melee Attack Roll: +14", "Dexterity Saving Throw: DC 21", "Failure:", "Success:", "Trigger:", "Response:") instead of stray letters or `{@…}` tags.
+- **Existing servers need no manual step**: update from the Administration page as usual. Schema version 6 converts all existing monsters on start-up; nothing needs re-importing, and shared Bestiary entries keep matching new imports. No new API route; monster records gain `abilityScores` and a read-only `combatStats`.
+
 ## 12.13.4 — 2026-12-03
 
 - **Space between printed tokens**: tokens on the A4 token sheets now have 3 mm of white space between them, so they are easier to cut out. Tokens are still 2.4 × 2.4 cm (Large 4.9 cm and so on); a sheet now holds 70 one-square tokens instead of 77. The dashed cut lines sit just outside each token.
