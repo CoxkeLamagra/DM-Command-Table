@@ -118,7 +118,7 @@ JSON bodies retain the 10 MiB ordinary / 50 MiB campaign-package limits. Before 
 
 Monster summary requests use `GET /api/campaigns/:id/monsters?view=summary`, with an optional UUID `after` cursor and `q` search. Each page contains at most 100 records plus a nullable next cursor; rich-text details are omitted. `GET /api/campaigns/:id/monsters/:monsterId` returns authorized full details. The UI retrieves summary pages and loads details before edits, favorites, catalogue replacement and snapshot creation. Notes search uses the same plain-text conversion as the UI.
 
-The full-list repository method remains available for internal workflows and the full-list API, with SQLite byte and allocation estimates checked before materializing records or tags. Charges include every binding even when definitions are shared. Limits reserve V8 heap headroom and can return 413 below the 50 MiB ceiling on small hosts. Prepared snapshot budgets additionally charge quantities. Detail selection is campaign-scoped; oversized operations fail explicitly and transactional copy/save work rolls back. This patch leaves schema version 3 and portable formats unchanged.
+The full-list repository method remains available for internal workflows and the full-list API, with SQLite byte and allocation estimates checked before materializing records or tags. Charges include every binding even when definitions are shared. Limits reserve V8 heap headroom and can return 413 below the 50 MiB ceiling on small hosts. Prepared snapshot budgets additionally charge quantities. Detail selection is campaign-scoped; oversized operations fail explicitly and transactional copy/save work rolls back. These budgets need no schema or portable-format change.
 
 ## Resource optimization after v12.1.3
 

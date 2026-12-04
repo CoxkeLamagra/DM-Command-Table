@@ -2,6 +2,12 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.14.1 — 2026-12-04
+
+- **Maintenance (no change for users)**: the type checker moves to TypeScript 7 and the linter to ESLint 10. TypeScript 7 runs `pnpm typecheck` and the update build's type check; tools that still need the classic TypeScript compiler interface (Next.js's build check, typescript-eslint and the API contract test) use TypeScript 6 alongside it. Neither upgrade found new problems in the code.
+- **Documentation**: the operations, upgrade and Docker guides now describe schema version 6 instead of 4, the Docker guide's example release moves from 12.11.2 to this one, and the release notes for 12.12.0 to 12.14.0 now say their checks passed on Node 24 in CI, which is the version the app requires.
+- **Existing servers need no manual step**: update from the Administration page as usual. No API, schema or helper change; no `install-gui-updater` run or Nginx change is needed.
+
 ## 12.14.0 — 2026-12-04
 
 - **Ability scores as numbers**: in the **Bestiary** editor, STR to CHA are now six number fields instead of a text box; the old box stays as **Ability score notes** for anything else. The stat block shows XP and proficiency bonus next to the challenge rating, e.g. "Challenge 3 (700 XP; PB +2)".
