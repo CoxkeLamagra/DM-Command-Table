@@ -65,6 +65,8 @@ systemctl list-timers dm-command-table-backup.timer
 journalctl -u dm-command-table-backup.service -n 80 --no-pager
 ```
 
+Administrators can also manage backups in **Administration → Backups**: it lists the backups in `DM_COMMAND_TABLE_BACKUP_PATH`, **Create backup** runs the same `backup-local.mjs` (verification and retention included) without stopping the application, **Download** streams a backup as `dm-command-table-backup-<name>.tar.gz`, and **Delete** removes one after a confirmation. Only backups with the script's own timestamp-and-UUID name are shown, so restored copies and folders placed there by hand cannot be downloaded or deleted from the browser. To restore a download, extract it (`tar -xzf dm-command-table-backup-<name>.tar.gz`) and pass the extracted folder to `restore-local.mjs` as above.
+
 The timer performs backup followed by maintenance. Monitor failures, disk space and backup copies outside the container. Timer and Docker health success alone do not establish disaster recovery; periodically restore into separate storage and check login, campaign content and images.
 
 ## Maintenance and retention

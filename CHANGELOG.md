@@ -2,6 +2,12 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.16.0 — 2026-12-04
+
+- **Backups in Administration**: a new **Backups** tab lists the server's backups with their date, size and number of screenshots. **Create backup** makes and verifies a new one on the spot while the application keeps running, **Download** saves a backup to your computer as a `.tar.gz` archive, and **Delete** removes one after you confirm. A new backup, daily or made here, still keeps the newest 14 (`DM_COMMAND_TABLE_BACKUP_KEEP`) and removes older ones.
+- **Restoring a download**: extract the archive and pass the folder inside to `restore-local.mjs`, as described in the operations guide.
+- **Existing servers need no manual step**: update from the Administration page as usual. New administrator-only routes `/api/admin/backups` and `/api/admin/backups/:name`; no schema, helper or Nginx change.
+
 ## 12.15.0 — 2026-12-04
 
 - **Recent errors in Administration**: a new **Recent errors** tab lists the last 200 server errors since the server started, newest first. Open one to see the request, the account, the request id and the stack trace. **Clear** empties the list; the system journal keeps everything.

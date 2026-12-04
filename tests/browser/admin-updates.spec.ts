@@ -10,6 +10,12 @@ test("update endpoints require administrator access and reject unapproved comman
       await request.post("/api/admin/updates", { data: { action: "start" } })
     ).status(),
   ).toBe(403);
+  expect((await request.get("/api/admin/backups")).status()).toBe(403);
+  expect(
+    (
+      await request.post("/api/admin/backups", { data: { action: "create" } })
+    ).status(),
+  ).toBe(403);
   await request.post("/api/auth", {
     data: {
       action: "login",
@@ -65,6 +71,30 @@ test("update endpoints require administrator access and reject unapproved comman
   };
   expect(Array.isArray(logState.errors)).toBe(true);
   expect(Number.isNaN(Date.parse(logState.startedAt))).toBe(false);
+  // Backups: only fixed actions and listed backup folders.
+  expect(
+    (
+      await request.post("/api/admin/backups", {
+        data: { action: "create", destination: "/etc" },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await request.post("/api/admin/backups", {
+        headers: { origin: "https://attacker.invalid" },
+        data: { action: "create" },
+      })
+    ).status(),
+  ).toBe(403);
+  for (const name of ["..%2Fuploads", "restored-copy", "%2E%2E%2F%2E%2E"]) {
+    expect((await request.get(`/api/admin/backups/${name}`)).status()).toBe(
+      404,
+    );
+    expect((await request.delete(`/api/admin/backups/${name}`)).status()).toBe(
+      404,
+    );
+  }
 });
 
 test("5etools update endpoints require administrator access and accept only fixed actions", async ({
@@ -186,7 +216,7 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
   const sections = page.getByRole("tablist", {
     name: "Administration sections",
   });
-  await expect(sections.getByRole("tab")).toHaveCount(5);
+  await expect(sections.getByRole("tab")).toHaveCount(6);
   await sections
     .getByRole("tab", { name: "Update application", exact: true })
     .focus();
@@ -274,6 +304,25 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
     panel.getByText("No errors recorded since the server started."),
   ).toBeVisible();
   expect(cleared).toBe(true);
+
+  await sections.getByRole("tab", { name: "Backups", exact: true }).click();
+  const backups = page.getByRole("tabpanel", { name: "Backups", exact: true });
+  await backups.getByRole("button", { name: "Create backup" }).click();
+  const list = backups.getByRole("list", { name: "Backups" });
+  await expect(list.getByRole("listitem")).toHaveCount(1, { timeout: 30_000 });
+  await expect(list.getByText(/screenshots?$/)).toBeVisible();
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    list.getByRole("link", { name: "Download" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(
+    /^dm-command-table-backup-.+\.tar\.gz$/,
+  );
+  expect(await download.failure()).toBeNull();
+
+  await list.getByRole("button", { name: /Delete backup from/ }).click();
+  await expect(backups.getByText("No backups yet.")).toBeVisible();
 });
 
 test("update panel shows progress, reconnects and retains completion logs", async ({

@@ -212,7 +212,7 @@ export function restoreLocalBackup(source, target) {
 // Names written by backup-local.mjs: an ISO timestamp with ":" and "." replaced
 // by "-", then a UUID. Only folders with this name and a manifest are pruned, so
 // restored copies and anything placed here by hand are never touched.
-const BACKUP_NAME =
+export const BACKUP_NAME =
   /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
