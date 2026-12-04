@@ -2,27 +2,38 @@ import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { statement } from "../../db/statements.ts";
 import type { Monster } from "../../domain/types.ts";
+import {
+  deriveCombatStats,
+  parseAbilityScores,
+} from "../../domain/monster-stats.ts";
 
-type DefinitionInput = Pick<
-  Monster,
-  | "name"
-  | "type"
-  | "challengeRating"
-  | "armorClass"
-  | "hitPoints"
-  | "speed"
-  | "stats"
-  | "token"
-  | "abilities"
-  | "spells"
-  | "notes"
-  | "spellSlots"
-  | "source"
->;
+type DefinitionInput = Partial<Pick<Monster, "abilityScores">> &
+  Pick<
+    Monster,
+    | "name"
+    | "type"
+    | "challengeRating"
+    | "armorClass"
+    | "hitPoints"
+    | "speed"
+    | "stats"
+    | "token"
+    | "abilities"
+    | "spells"
+    | "notes"
+    | "spellSlots"
+    | "source"
+  >;
 
 // Fixed field ordering makes full-content equality deterministic. Never match
 // by name/source alone: rule changes and campaign edits must not leak across campaigns.
+// combatStats is derived here, so equal content always yields equal payloads.
 export function monsterPayload(input: DefinitionInput): string {
+  // Older clients and exports send no scores: read them from the legacy text.
+  const abilityScores =
+    input.abilityScores === undefined
+      ? parseAbilityScores(input.stats)
+      : input.abilityScores;
   return JSON.stringify({
     name: input.name,
     type: input.type,
@@ -37,6 +48,8 @@ export function monsterPayload(input: DefinitionInput): string {
     notes: input.notes,
     spellSlots: input.spellSlots,
     source: input.source,
+    abilityScores,
+    combatStats: deriveCombatStats({ ...input, abilityScores }),
   });
 }
 

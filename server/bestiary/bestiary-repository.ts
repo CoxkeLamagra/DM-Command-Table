@@ -29,8 +29,15 @@ import type { Monster } from "../../domain/types.ts";
 export type { Monster } from "../../domain/types.ts";
 export type MonsterInput = Omit<
   Monster,
-  "id" | "campaignId" | "tags" | "revision" | "createdAt" | "updatedAt"
-> & { tagIds?: string[] };
+  | "id"
+  | "campaignId"
+  | "tags"
+  | "revision"
+  | "createdAt"
+  | "updatedAt"
+  | "abilityScores"
+  | "combatStats"
+> & { tagIds?: string[]; abilityScores?: Monster["abilityScores"] };
 
 type MonsterRow = {
   id: string;

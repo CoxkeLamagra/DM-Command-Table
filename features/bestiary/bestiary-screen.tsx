@@ -20,6 +20,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { ABILITIES, type AbilityScores } from "@/domain/monster-stats";
+
 import {
   RichTextContent,
   RichTextEditor,
@@ -37,6 +39,15 @@ import { BestiaryImport } from "./bestiary-import";
 import { TokenPrintDialog } from "./token-print-dialog";
 import { clampTokenCount, MAX_TOKEN_COUNT } from "@/domain/token-print";
 import { bestiaryTokenSources, tokenSource } from "./token-sources";
+
+const DEFAULT_SCORES: AbilityScores = {
+  str: 10,
+  dex: 10,
+  con: 10,
+  int: 10,
+  wis: 10,
+  cha: 10,
+};
 
 export function BestiaryScreen({
   campaignId,
@@ -515,12 +526,38 @@ export function BestiaryScreen({
                   />
                 </Field>
               </div>
-              <Field label="Ability scores">
+              <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+                {ABILITIES.map((ability) => (
+                  <Field key={ability} label={ability.toUpperCase()}>
+                    <Input
+                      aria-label={`${ability.toUpperCase()} score`}
+                      type="number"
+                      min={0}
+                      max={99}
+                      value={editing.abilityScores?.[ability] ?? ""}
+                      disabled={!editable}
+                      onChange={(event) =>
+                        setEditing({
+                          ...editing,
+                          abilityScores: {
+                            ...(editing.abilityScores ?? DEFAULT_SCORES),
+                            [ability]: Math.min(
+                              99,
+                              nonnegative(event.target.value),
+                            ),
+                          },
+                        })
+                      }
+                    />
+                  </Field>
+                ))}
+              </div>
+              <Field label="Ability score notes">
                 <RichArea
                   editable={editable}
                   value={editing.stats}
                   onChange={(stats) => setEditing({ ...editing, stats })}
-                  placeholder="Ability scores…"
+                  placeholder="Anything about ability scores the six numbers don't cover…"
                 />
               </Field>
               <Field label="Token">

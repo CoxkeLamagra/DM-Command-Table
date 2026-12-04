@@ -1,3 +1,4 @@
+import type { AbilityScores, MonsterCombatStats } from "./monster-stats";
 import type { CombatEncounter } from "./encounters";
 export type {
   PreparedMonster,
@@ -90,6 +91,10 @@ export type Monster = {
   armorClass: number;
   hitPoints: number;
   speed: string;
+  /** Null for a custom monster whose scores were never entered. */
+  abilityScores: AbilityScores | null;
+  /** Derived from the stat block when it is saved; read-only for clients. */
+  combatStats: MonsterCombatStats;
   stats: string;
   token?: string;
   abilities: string;
@@ -174,5 +179,11 @@ export type Section =
 
 export type MonsterSummary = Omit<
   Monster,
-  "stats" | "token" | "abilities" | "spells" | "notes"
+  | "stats"
+  | "token"
+  | "abilities"
+  | "spells"
+  | "notes"
+  | "abilityScores"
+  | "combatStats"
 >;

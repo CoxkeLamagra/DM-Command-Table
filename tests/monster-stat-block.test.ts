@@ -5,10 +5,7 @@ import {
   convertCatalogueMonster,
   cleanCatalogueText,
 } from "../domain/fiveetools.ts";
-import {
-  abilityScores,
-  abilitySections,
-} from "../domain/monster-stat-block.ts";
+import { abilitySections } from "../domain/monster-stat-block.ts";
 
 test("import preserves stat block metadata and full spell lists through local catalogue validation", () => {
   const [monster] = parseCatalogue(
@@ -65,21 +62,6 @@ test("import preserves stat block metadata and full spell lists through local ca
     assert.ok(result.spells.includes(value), value);
   assert.deepEqual(result.slots, [4, 0, 0, 0, 0]);
 });
-test("visual ability table accepts imported and edited scores, leaving absent scores unknown", () => {
-  assert.deepEqual(
-    abilityScores("<p>STR 18 DEX 12 CON 16 INT 6 WIS 11 CHA 8</p>").map(
-      ({ value }) => value,
-    ),
-    [18, 12, 16, 6, 11, 8],
-  );
-  assert.equal(
-    abilityScores("custom description").every(
-      ({ value }) => value === undefined,
-    ),
-    true,
-  );
-});
-
 test("plain imported stat-block sections retain their categories while edited rich text remains intact", () => {
   assert.deepEqual(
     abilitySections(

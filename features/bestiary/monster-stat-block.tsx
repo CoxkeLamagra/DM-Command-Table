@@ -3,11 +3,19 @@
 import { useEffect, useState } from "react";
 import { downloadMonsterToken } from "./monster-token";
 import {
-  abilityScores,
   abilitySections,
   extractMonsterToken,
   tokenImageUrl,
 } from "@/domain/monster-stat-block";
+import {
+  ABILITIES,
+  abilityModifier,
+  formatModifier,
+  isOnlyAbilityScores,
+  parseAbilityScores,
+  parseChallenge,
+  proficiencyForChallenge,
+} from "@/domain/monster-stats";
 import type { CombatSnapshot } from "@/domain/encounters";
 import { RichTextContent } from "@/features/rich-text/rich-text";
 
@@ -26,6 +34,7 @@ export type StatBlockData = Pick<
   | "notes"
   | "source"
   | "spellSlots"
+  | "abilityScores"
 > & { tags?: CombatSnapshot["tags"] };
 export function MonsterStatBlock({
   monster,
@@ -38,7 +47,14 @@ export function MonsterStatBlock({
 }) {
   const token = extractMonsterToken(monster.abilities);
   const imageUrl = tokenImageUrl(monster.token ?? "") ?? token.tokenUrl;
-  const scores = abilityScores(monster.stats);
+  // Snapshots from before structured scores carry them only in the text.
+  const scores =
+    monster.abilityScores === undefined
+      ? parseAbilityScores(monster.stats)
+      : monster.abilityScores;
+  const challenge = parseChallenge(monster.challengeRating);
+  const extraStats =
+    !!monster.stats && !(scores && isOnlyAbilityScores(monster.stats));
   return (
     <section
       aria-label={`${monster.name} stat block`}
@@ -82,43 +98,34 @@ export function MonsterStatBlock({
           <dd className="inline">{monster.speed || "—"}</dd>
         </div>
       </dl>
-      {scores.every(({ value }) => value !== undefined) ? (
+      {scores && (
         <dl className="grid grid-cols-3 gap-y-3 border-b border-red-900/50 py-3 text-center text-sm sm:grid-cols-6">
-          {scores.map(({ name, value }) => {
-            const modifier = Math.floor((value! - 10) / 2);
-            return (
-              <div key={name}>
-                <dt className="font-bold text-red-950">{name}</dt>
-                <dd>
-                  {value} ({modifier >= 0 ? "+" : ""}
-                  {modifier})
-                </dd>
-              </div>
-            );
-          })}
+          {ABILITIES.map((name) => (
+            <div key={name}>
+              <dt className="font-bold uppercase text-red-950">{name}</dt>
+              <dd>
+                {scores[name]} ({formatModifier(abilityModifier(scores[name]))})
+              </dd>
+            </div>
+          ))}
         </dl>
-      ) : (
-        monster.stats && (
-          <div className="border-b border-red-900/50 py-3">
-            <RichTextContent
-              value={monster.stats}
-              className="text-[#2c211b]! whitespace-pre-line"
-            />
-          </div>
-        )
       )}
-      {monster.stats && scores.every(({ value }) => value !== undefined) && (
-        <details className="mt-2 text-xs">
-          <summary className="cursor-pointer">Ability score details</summary>
+      {extraStats && (
+        <div className="border-b border-red-900/50 py-3">
           <RichTextContent
             value={monster.stats}
             className="text-[#2c211b]! whitespace-pre-line"
           />
-        </details>
+        </div>
       )}
       <p className="my-3 text-sm">
         <strong className="text-red-950">Challenge </strong>
         {monster.challengeRating || "—"}
+        {challenge
+          ? ` (${challenge.xp.toLocaleString("en")} XP; PB ${formatModifier(
+              proficiencyForChallenge(challenge.value),
+            )})`
+          : ""}
         {monster.source ? ` · ${monster.source}` : ""}
       </p>
       {abilitySections(token.abilities).map((section, index) => (

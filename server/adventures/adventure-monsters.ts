@@ -130,6 +130,7 @@ export async function importAdventureMonsters(
           armorClass: converted.ac,
           hitPoints: converted.hp,
           speed: converted.speed,
+          abilityScores: converted.abilityScores,
           stats: converted.stats,
           token: token ?? "",
           abilities: converted.abilities,

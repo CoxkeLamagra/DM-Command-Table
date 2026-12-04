@@ -1,5 +1,14 @@
+import {
+  abilityModifier,
+  formatModifier,
+  parseChallenge,
+  proficiencyForChallenge,
+  type AbilityScores,
+} from "./monster-stats.ts";
+
 export type ConvertedMonster = {
   id: string;
+  abilityScores: AbilityScores;
   name: string;
   source?: string;
   type: string;
@@ -44,6 +53,7 @@ export type FiveEToolsMonster = {
   wis?: number;
   cha?: number;
   cr?: string | number | { cr?: string | number };
+  initiative?: number | { proficiency?: number };
   trait?: unknown[];
   action?: unknown[];
   bonus?: unknown[];
@@ -73,6 +83,24 @@ export function cleanCatalogueText(value: unknown): string {
         (_, value: string | undefined) =>
           `(Recharge ${value === "6" ? "6" : `${value ?? "5"}–6`})`,
       )
+      .replace(/\{@atkr m,r}/g, "Melee or Ranged Attack Roll:")
+      .replace(/\{@atkr m}/g, "Melee Attack Roll:")
+      .replace(/\{@atkr r}/g, "Ranged Attack Roll:")
+      .replace(/\{@atk ms,rs}/g, "Melee or Ranged Spell Attack:")
+      .replace(/\{@atk ms}/g, "Melee Spell Attack:")
+      .replace(/\{@atk rs}/g, "Ranged Spell Attack:")
+      .replace(
+        /\{@actSave (str|dex|con|int|wis|cha)}/g,
+        (_, ability: string) =>
+          `${({ str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" } as Record<string, string>)[ability]} Saving Throw:`,
+      )
+      .replace(/\{@actSaveFailBy (\d+)}/g, "Failure by $1 or More:")
+      .replace(/\{@actSaveFail}/g, "Failure:")
+      .replace(/\{@actSaveSuccessOrFail}/g, "Failure or Success:")
+      .replace(/\{@actSaveSuccess}/g, "Success:")
+      .replace(/\{@hom}/g, "Hit or Miss:")
+      .replace(/\{@actTrigger}/g, "Trigger:")
+      .replace(/\{@actResponse(?: [^}]*)?}/g, "Response:")
       .replace(/\{@atk mw,rw}/g, "Melee or Ranged Weapon Attack:")
       .replace(/\{@atk mw}/g, "Melee Weapon Attack:")
       .replace(/\{@atk rw}/g, "Ranged Weapon Attack:")
@@ -215,7 +243,23 @@ export function convertCatalogueMonster(
         return `${mode === "walk" ? "" : `${mode} `}${amount ?? value} ft.${mode === "fly" && remote.speed?.canHover === true ? " (hover)" : ""}`;
       })
       .join(", ") || "30 ft.";
-  const stats = `STR ${remote.str ?? 10}  DEX ${remote.dex ?? 10}  CON ${remote.con ?? 10}  INT ${remote.int ?? 10}  WIS ${remote.wis ?? 10}  CHA ${remote.cha ?? 10}`;
+  const abilityScores: AbilityScores = {
+    str: remote.str ?? 10,
+    dex: remote.dex ?? 10,
+    con: remote.con ?? 10,
+    int: remote.int ?? 10,
+    wis: remote.wis ?? 10,
+    cha: remote.cha ?? 10,
+  };
+  const challenge = parseChallenge(summary.cr);
+  const initiative =
+    typeof remote.initiative === "number"
+      ? remote.initiative
+      : typeof remote.initiative?.proficiency === "number"
+        ? abilityModifier(abilityScores.dex) +
+          remote.initiative.proficiency *
+            proficiencyForChallenge(challenge?.value ?? 0)
+        : undefined;
   const alignment = (remote.alignment ?? [])
     .map((entry) =>
       typeof entry === "string"
@@ -250,6 +294,10 @@ export function convertCatalogueMonster(
         .join("; "),
     ],
     ["Hit point formula", remote.hp?.formula],
+    [
+      "Initiative",
+      initiative === undefined ? undefined : formatModifier(initiative),
+    ],
     ["Saving throws", formatCatalogueValue(remote.save)],
     ["Skills", formatCatalogueValue(remote.skill)],
     ["Damage vulnerabilities", formatCatalogueValue(remote.vulnerable)],
@@ -302,7 +350,8 @@ export function convertCatalogueMonster(
     ac: summary.ac,
     hp: summary.hp,
     speed,
-    stats,
+    abilityScores,
+    stats: "",
     abilities: sections.join("\n\n") || "No special actions or traits.",
     spells: spellcasting || "No spells",
     notes: "",

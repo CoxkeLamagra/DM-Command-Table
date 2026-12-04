@@ -34,7 +34,13 @@ export async function importMonster(
   campaignId: string,
   monster: Omit<
     Monster,
-    "id" | "campaignId" | "tags" | "revision" | "createdAt" | "updatedAt"
+    | "id"
+    | "campaignId"
+    | "tags"
+    | "revision"
+    | "createdAt"
+    | "updatedAt"
+    | "combatStats"
   >,
 ): Promise<Monster> {
   return (
@@ -60,6 +66,7 @@ export async function updateMonster(
         armorClass: monster.armorClass,
         hitPoints: monster.hitPoints,
         speed: monster.speed,
+        abilityScores: monster.abilityScores,
         stats: monster.stats,
         token: monster.token ?? "",
         abilities: monster.abilities,
@@ -95,6 +102,7 @@ export async function createMonster(campaignId: string): Promise<Monster> {
         armorClass: 10,
         hitPoints: 1,
         speed: "",
+        abilityScores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
         stats: "",
         abilities: "",
         spells: "",
