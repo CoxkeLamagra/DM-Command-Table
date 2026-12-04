@@ -22,6 +22,7 @@ Keep one application instance and persistent local storage. Debian LXC is primar
 | `DM_COMMAND_TABLE_BIND_ADDRESS`               | `127.0.0.1`                          | Bind override for `pnpm start` only                                                                                      |
 | `DMCT_BIND_ADDRESS`                           | `127.0.0.1`                          | Compose host port bind; not an application setting                                                                       |
 | `NEXT_TELEMETRY_DISABLED`                     | `1` in deployment templates          | Disable Next.js telemetry                                                                                                |
+| `LOG_LEVEL`                                   | `info`                               | Lowest server log level written: `debug`, `info`, `warn` or `error`. Errors always reach Administration > Recent errors  |
 
 The first account becomes administrator and closes public registration. Administration stores registration and server settings in SQLite. Saved cookie, quota, undo and audit settings take precedence over their environment defaults. Session lifetime defaults to 30 days and upload size to 8 MiB; both are changed in Administration, not via an environment variable. Screenshot upload size can be 1–50 MiB; set proxy body limits accordingly. Campaign package imports have their own size limit.
 
@@ -105,6 +106,18 @@ flock -n /run/lock/dm-command-table-update.lock bash -c '
 The next update downloads the packages it needs again.
 
 Old releases: list them with `ls -lt /opt/dm-command-table/releases`, keep the folder `current` points to and the newest older one, and remove the rest with `rm -rf /opt/dm-command-table/releases/<name>`. Old backups: list them with `ls /var/lib/dm-command-table/backups`, keep at least the newest few, and remove older ones with `rm -rf /var/lib/dm-command-table/backups/<name>`. Copy any backup you want to keep off the host first.
+
+## Server logs
+
+The server writes one JSON line per event to standard output, which systemd stores in the journal. Each API request gets one `request` line with its method, path (without the query string), account id, status and duration, and an `x-request-id` response header that matches the `requestId` in the log. Failed sign-ins and sign-in throttling are logged as warnings; passwords, tokens and cookies are never logged. Unexpected errors are logged with their stack, and the user sees the request id in the error response.
+
+```sh
+journalctl -u dm-command-table -f                          # follow the log
+journalctl -u dm-command-table -p err -S today --no-pager  # today's errors only
+journalctl -u dm-command-table -o cat -n 200 | grep '"status":5'
+```
+
+Each line starts with a syslog priority when it runs under systemd, so `-p warning` and `-p err` filter by level. Set `LOG_LEVEL=warn` in `/etc/dm-command-table.env` to skip the per-request lines. Administration > **Recent errors** shows the last 200 errors since the server started, with the request, account and stack; restarting the service empties that list but not the journal.
 
 ## Troubleshooting
 
