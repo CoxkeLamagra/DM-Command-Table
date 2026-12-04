@@ -63,6 +63,14 @@ export function ShortcutHelp({
                 <td className="py-1.5 text-stone-300">{label}</td>
               </tr>
             ))}
+            <tr className="border-t border-white/5">
+              <td className="py-1.5 pr-4 whitespace-nowrap">
+                <Kbd>/</Kbd>
+              </td>
+              <td className="py-1.5 text-stone-300">
+                Look up a spell, item or condition (works on every screen)
+              </td>
+            </tr>
           </tbody>
         </table>
         {editable && (

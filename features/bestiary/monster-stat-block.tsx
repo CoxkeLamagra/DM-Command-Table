@@ -18,6 +18,10 @@ import {
 } from "@/domain/monster-stats";
 import type { CombatSnapshot } from "@/domain/encounters";
 import { RichTextContent } from "@/features/rich-text/rich-text";
+import {
+  SpellcastingText,
+  linkableSpellcasting,
+} from "@/features/reference/spellcasting-text";
 
 export type StatBlockData = Pick<
   CombatSnapshot,
@@ -131,7 +135,7 @@ export function MonsterStatBlock({
       {abilitySections(token.abilities).map((section, index) => (
         <BlockSection key={index} title={section.title} value={section.value} />
       ))}
-      <BlockSection title="Spellcasting" value={monster.spells} />
+      <BlockSection title="Spellcasting" value={monster.spells} spells />
       {!!monster.spellSlots.some((value) => value > 0) && (
         <p className="my-2 text-sm">
           {monster.spellSlots
@@ -146,7 +150,16 @@ export function MonsterStatBlock({
     </section>
   );
 }
-function BlockSection({ title, value }: { title: string; value: string }) {
+function BlockSection({
+  title,
+  value,
+  spells = false,
+}: {
+  title: string;
+  value: string;
+  /** Link the spell names to the rules lookup. */
+  spells?: boolean;
+}) {
   if (
     !value ||
     value === "No spells" ||
@@ -158,10 +171,14 @@ function BlockSection({ title, value }: { title: string; value: string }) {
       <h4 className="mb-2 border-b border-red-900/40 font-serif text-xl font-bold text-red-950">
         {title}
       </h4>
-      <RichTextContent
-        value={value}
-        className="text-[#2c211b]! whitespace-pre-line"
-      />
+      {spells && linkableSpellcasting(value) ? (
+        <SpellcastingText value={value} />
+      ) : (
+        <RichTextContent
+          value={value}
+          className="text-[#2c211b]! whitespace-pre-line"
+        />
+      )}
     </div>
   );
 }

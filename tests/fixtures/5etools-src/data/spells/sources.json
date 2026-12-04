@@ -1,0 +1,25 @@
+{
+  "PHB": {
+    "Fireball": {
+      "class": [
+        { "name": "Wizard", "source": "PHB" },
+        { "name": "Sorcerer", "source": "PHB" }
+      ]
+    },
+    "Hold Person": {
+      "class": [
+        { "name": "Wizard", "source": "PHB" },
+        { "name": "Bard", "source": "PHB" }
+      ]
+    },
+    "Mage Hand": { "class": [{ "name": "Wizard", "source": "PHB" }] }
+  },
+  "XPHB": {
+    "Fireball": {
+      "class": [
+        { "name": "Wizard", "source": "XPHB" },
+        { "name": "Mage", "source": "WoW", "definedInSource": "WoW" }
+      ]
+    }
+  }
+}

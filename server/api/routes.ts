@@ -3,6 +3,7 @@ import * as bestiary from "./bestiary-routes.ts";
 import * as campaigns from "./campaign-routes.ts";
 import * as combat from "./combat-routes.ts";
 import * as content from "./content-routes.ts";
+import * as reference from "./reference-routes.ts";
 import { createRouteTable, route } from "./route-table.ts";
 import { searchCampaign } from "./search-routes.ts";
 
@@ -35,6 +36,12 @@ export const apiRoutes = createRouteTable([
     "user",
     bestiary.localCatalogueImage,
   ),
+
+  // Spells, items and conditions in the local 5etools copy (read-only)
+  route("GET", "reference", "user", reference.referenceStatus),
+  route("GET", "reference/search", "user", reference.searchReference),
+  route("GET", "reference/entry", "user", reference.referenceEntry),
+  route("GET", "reference/conditions", "user", reference.referenceConditions),
 
   // Adventures in the local 5etools copy (read-only), turned into campaigns
   route("GET", "adventures", "user", adventures.listAdventures),

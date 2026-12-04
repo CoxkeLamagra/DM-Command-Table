@@ -1,0 +1,63 @@
+{
+  "item": [
+    {
+      "name": "Bag of Holding",
+      "source": "DMG",
+      "reprintedAs": ["Bag of Holding|XDMG"],
+      "rarity": "uncommon",
+      "wondrous": true,
+      "weight": 15,
+      "entries": [
+        "Placing a bag of holding inside a {@item portable hole} destroys both items."
+      ]
+    },
+    {
+      "name": "Bag of Holding",
+      "source": "XDMG",
+      "rarity": "uncommon",
+      "wondrous": true,
+      "weight": 5,
+      "entries": ["This bag has an interior space larger than its outside."]
+    },
+    {
+      "name": "Portable Hole",
+      "source": "DMG",
+      "rarity": "rare",
+      "wondrous": true,
+      "entries": [
+        "This fine black cloth unfolds into a circular sheet 6 feet in diameter.",
+        {
+          "type": "table",
+          "colLabels": ["{@dice d6}", "Effect"],
+          "rows": [
+            [{ "type": "cell", "roll": { "min": 1, "max": 5 } }, "Nothing"],
+            [
+              { "type": "cell", "roll": { "exact": 6 } },
+              "A {@condition prone|PHB|fall}"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Staff of the Tester",
+      "source": "TST",
+      "rarity": "very rare",
+      "staff": true,
+      "reqAttune": "by a wizard",
+      "entries": ["You can cast {@spell fireball} from it."]
+    },
+    {
+      "name": "Heavy Bag of Holding",
+      "source": "TST",
+      "_copy": {
+        "name": "Bag of Holding",
+        "source": "DMG",
+        "_mod": {
+          "entries": { "mode": "appendArr", "items": "It is very heavy." }
+        }
+      },
+      "rarity": "rare"
+    }
+  ]
+}
