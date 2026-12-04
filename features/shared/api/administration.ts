@@ -1,6 +1,7 @@
 import type { Administration, ServerSettings } from "@/domain/types";
 import type { CatalogueUpdateState, UpdateState } from "@/domain/updates";
 import { requestJson, json } from "./transport";
+import type { RecentErrorsState } from "@/domain/logs";
 export async function getAdministration(): Promise<Administration> {
   return requestJson("/api/admin");
 }
@@ -67,4 +68,15 @@ export async function runCatalogueUpdate(action: "check" | "update" | "maps") {
     "/api/admin/catalogue-updates",
     json("POST", { action }),
   );
+}
+
+/** Errors and warnings the server kept in memory since it started. */
+export async function getRecentErrors() {
+  return requestJson<RecentErrorsState>("/api/admin/logs");
+}
+
+export async function clearRecentErrors() {
+  return requestJson<RecentErrorsState>("/api/admin/logs", {
+    method: "DELETE",
+  });
 }

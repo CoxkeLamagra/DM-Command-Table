@@ -11,6 +11,7 @@ import {
   registrationStatus,
 } from "@/server/identity/auth";
 import { apiError, apiJson, jsonBody } from "@/server/http/http";
+import { logger, withRequestLog } from "@/server/support/logger";
 import { clientAddress, rateLimitResponse } from "@/server/security/rate-limit";
 import {
   consumeAuthRateLimit,
@@ -48,7 +49,11 @@ export async function GET() {
   return apiJson({ user, ...registrationStatus(database) });
 }
 
-export async function POST(request: Request) {
+export function POST(request: Request) {
+  return withRequestLog(request, () => authenticate(request));
+}
+
+async function authenticate(request: Request) {
   const originError = rejectCrossOrigin(request);
   if (originError) return originError;
   try {
@@ -64,8 +69,13 @@ export async function POST(request: Request) {
       clientAddress(request),
       input.username ?? "",
     );
-    if (!rateLimit.allowed)
+    if (!rateLimit.allowed) {
+      logger.warn("Sign-in rate limit reached", {
+        action: input.action,
+        username: input.username,
+      });
       return rateLimitResponse(rateLimit.retryAfterSeconds);
+    }
     return await withAuthWork(async () => {
       if (input.action === "register") {
         const user = await registerUser(database, {
@@ -82,8 +92,11 @@ export async function POST(request: Request) {
         input.username ?? "",
         input.password ?? "",
       );
-      if (!user)
+      if (!user) {
+        logger.warn("Failed sign-in", { username: input.username });
         return apiJson({ error: "Invalid username or password." }, 401);
+      }
+      logger.info("Signed in", { userId: user.userId });
       await createSession(user, database);
       return apiJson({ user });
     });
