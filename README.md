@@ -4,7 +4,7 @@ DM Command Table is a self-hosted web application for Dungeon Masters. It keeps 
 
 You run it on your own server, typically a small Debian LXC container on your home network, and use it from any browser. Your accounts and campaign data stay on that server; nothing is stored in the cloud.
 
-Current release: **12.14.1**. See the [Changelog](CHANGELOG.md).
+Current release: **12.16.0**. See the [Changelog](CHANGELOG.md).
 
 ## What you can do with it
 
@@ -79,7 +79,7 @@ Browser ──HTTP──▶ Nginx (port 80) ──▶ DM Command Table (Node 24,
 ```
 
 - **Accounts.** Everyone signs in with a local username and password. The first account becomes the administrator, using a one-time setup token printed by the installer, and public registration then closes. Administrators create further accounts or reopen registration.
-- **Data.** On an LXC install the database, uploads and backups live in `/var/lib/dm-command-table/`. A systemd timer takes a backup every day.
+- **Data.** On an LXC install the database, uploads and backups live in `/var/lib/dm-command-table/`. A systemd timer takes a backup every day; **Administration → Backups** lists them and lets you create, download or delete one.
 - **Updates.** A separate, root-owned update service builds and tests each new release in isolation before switching to it. The web application only asks it to start; it cannot change its own code. A failed update rolls back to the previous release and its data backup.
 
 The [architecture notes](docs/architecture.md) cover the code layout, persistence, permissions and runtime packaging. The [API reference](docs/api.md) lists the HTTP endpoints.
@@ -94,7 +94,7 @@ Open the container console as **root** and run:
 set -euo pipefail
 apt-get update
 apt-get install -y ca-certificates curl
-curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.14.1/deploy/debian-13/install-dm-command-table \
+curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.16.0/deploy/debian-13/install-dm-command-table \
   -o /root/install-dm-command-table
 bash /root/install-dm-command-table
 ```

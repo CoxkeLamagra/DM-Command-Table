@@ -4,6 +4,7 @@ import { PageHeader } from "@/features/shared/page-header";
 import Image from "next/image";
 import { UpdatePanel } from "./update-panel";
 import { CatalogueUpdatePanel } from "./catalogue-update-panel";
+import { BackupPanel } from "./backup-panel";
 import { Plus, Save, Shield, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -118,12 +119,12 @@ export function AdminScreen({ current }: { current: User }) {
       <PageHeader
         eyebrow="Server"
         title="Administration"
-        description="Application and 5etools updates, server settings, accounts and the screenshot library."
+        description="Application and 5etools updates, server settings, accounts, the screenshot library and backups."
       />
       <Tabs defaultValue="updates" className="gap-5">
         <TabsList
           aria-label="Administration sections"
-          className="flex h-auto! w-full justify-start gap-1 overflow-x-auto border border-white/10 bg-[#0d1016] scrollbar-none md:grid md:grid-cols-4"
+          className="flex h-auto! w-full justify-start gap-1 overflow-x-auto border border-white/10 bg-[#0d1016] scrollbar-none md:grid md:grid-cols-5"
         >
           <TabsTrigger className={administrationTabClass} value="updates">
             Update application
@@ -137,6 +138,9 @@ export function AdminScreen({ current }: { current: User }) {
           <TabsTrigger className={administrationTabClass} value="screenshots">
             Screenshot library
           </TabsTrigger>
+          <TabsTrigger className={administrationTabClass} value="backups">
+            Backups
+          </TabsTrigger>
         </TabsList>
         <TabsContent
           value="updates"
@@ -145,6 +149,13 @@ export function AdminScreen({ current }: { current: User }) {
         >
           <UpdatePanel />
           <CatalogueUpdatePanel />
+        </TabsContent>
+        <TabsContent
+          value="backups"
+          forceMount
+          className="data-[state=inactive]:hidden"
+        >
+          <BackupPanel />
         </TabsContent>
         <TabsContent
           value="settings"
