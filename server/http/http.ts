@@ -6,6 +6,7 @@ import { ZodError } from "zod";
 import { AuthorizationError } from "../campaigns/access.ts";
 import { ResourceNotFoundError, RevisionConflictError } from "./conflicts.ts";
 import { PublicApiError, RequestTooLargeError } from "./errors.ts";
+import { currentRequestContext, logger } from "../support/logger.ts";
 
 export type ApiContext = {
   userId: string;
@@ -24,7 +25,8 @@ export function apiJson(value: unknown, status = 200): Response {
 }
 
 export function apiError(error: unknown): Response {
-  if (error instanceof Error && "errcode" in error && error.errcode === 13)
+  if (error instanceof Error && "errcode" in error && error.errcode === 13) {
+    logger.error("Database storage limit reached", { error, status: 413 });
     return apiJson(
       {
         error:
@@ -32,6 +34,7 @@ export function apiError(error: unknown): Response {
       },
       413,
     );
+  }
   if (error instanceof CombatCapacityError)
     return apiJson({ error: error.message }, 400);
   if (error instanceof RequestTooLargeError)
@@ -70,13 +73,20 @@ export function apiError(error: unknown): Response {
     return apiJson({ error: error.message, code: "forbidden" }, 403);
   if (error instanceof SyntaxError)
     return apiJson({ error: "The request body is not valid JSON." }, 400);
-  if (error instanceof PublicApiError)
+  if (error instanceof PublicApiError) {
+    if (error.status >= 500)
+      logger.warn(error.message, { error, status: error.status, recent: true });
     return apiJson({ error: error.message }, error.status);
-  if (error instanceof Error) {
-    console.error("Unexpected API error", error);
-    return apiJson({ error: "The request could not be completed." }, 500);
   }
-  return apiJson({ error: "The request could not be completed." }, 500);
+  logger.error("Unexpected API error", { error, status: 500 });
+  const requestId = currentRequestContext()?.requestId;
+  return apiJson(
+    {
+      error: "The request could not be completed.",
+      ...(requestId ? { requestId } : {}),
+    },
+    500,
+  );
 }
 
 export async function jsonBody(

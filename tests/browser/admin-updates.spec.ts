@@ -4,6 +4,7 @@ test("update endpoints require administrator access and reject unapproved comman
   request,
 }) => {
   expect((await request.get("/api/admin/updates")).status()).toBe(403);
+  expect((await request.get("/api/admin/logs")).status()).toBe(403);
   expect(
     (
       await request.post("/api/admin/updates", { data: { action: "start" } })
@@ -22,6 +23,8 @@ test("update endpoints require administrator access and reject unapproved comman
       password: "browser-test-pass",
     },
   });
+  expect((await request.get("/api/admin/logs")).status()).toBe(403);
+  expect((await request.delete("/api/admin/logs")).status()).toBe(403);
   expect((await request.get("/api/admin/updates")).status()).toBe(403);
   expect(
     (
@@ -59,6 +62,15 @@ test("update endpoints require administrator access and reject unapproved comman
       })
     ).status(),
   ).toBe(403);
+  const logs = await request.get("/api/admin/logs");
+  expect(logs.status()).toBe(200);
+  expect(logs.headers()["x-request-id"]).toMatch(/^[0-9a-f]{8}$/);
+  const logState = (await logs.json()) as {
+    errors: unknown[];
+    startedAt: string;
+  };
+  expect(Array.isArray(logState.errors)).toBe(true);
+  expect(Number.isNaN(Date.parse(logState.startedAt))).toBe(false);
   // Backups: only fixed actions and listed backup folders.
   expect(
     (
@@ -141,6 +153,36 @@ test("5etools update endpoints require administrator access and accept only fixe
 test("administrator sections preserve drafts, support keyboard/mobile navigation and keep update controls", async ({
   page,
 }) => {
+  let cleared = false;
+  await page.route("**/api/admin/logs", async (route) => {
+    if (route.request().method() === "DELETE") cleared = true;
+    await route.fulfill({
+      json: {
+        startedAt: new Date().toISOString(),
+        errors: cleared
+          ? []
+          : [
+              {
+                id: "e1",
+                time: new Date().toISOString(),
+                level: "error",
+                message: "Unexpected API error",
+                requestId: "abcd1234",
+                method: "PATCH",
+                path: "/api/campaigns/c1/combat",
+                status: 500,
+                error: {
+                  name: "TypeError",
+                  message: "Cannot read properties of undefined",
+                  stack:
+                    "TypeError: Cannot read properties of undefined\n    at combat.ts:12",
+                },
+              },
+            ],
+      },
+    });
+  });
+  page.on("dialog", (dialog) => void dialog.accept());
   await page.goto("/");
   await page.getByLabel("Username", { exact: true }).fill("browser-updates");
   await page.getByLabel("Password", { exact: true }).fill("browser-test-pass");
@@ -174,7 +216,7 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
   const sections = page.getByRole("tablist", {
     name: "Administration sections",
   });
-  await expect(sections.getByRole("tab")).toHaveCount(5);
+  await expect(sections.getByRole("tab")).toHaveCount(6);
   await sections
     .getByRole("tab", { name: "Update application", exact: true })
     .focus();
@@ -240,11 +282,33 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
   await expect(
     page.getByRole("heading", { name: "Application updates" }),
   ).toBeVisible();
+  await page.getByRole("tab", { name: "Recent errors", exact: true }).click();
+  const panel = page.getByRole("tabpanel", {
+    name: "Recent errors",
+    exact: true,
+  });
+  await expect(
+    panel.getByText(
+      "Unexpected API error: Cannot read properties of undefined",
+    ),
+  ).toBeVisible();
+  await panel.getByText("Unexpected API error", { exact: false }).click();
+  await expect(
+    panel.getByText("Request id: abcd1234", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    panel.getByText("at combat.ts:12", { exact: false }),
+  ).toBeVisible();
+  await panel.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(
+    panel.getByText("No errors recorded since the server started."),
+  ).toBeVisible();
+  expect(cleared).toBe(true);
 
   await sections.getByRole("tab", { name: "Backups", exact: true }).click();
-  const panel = page.getByRole("tabpanel", { name: "Backups", exact: true });
-  await panel.getByRole("button", { name: "Create backup" }).click();
-  const list = panel.getByRole("list", { name: "Backups" });
+  const backups = page.getByRole("tabpanel", { name: "Backups", exact: true });
+  await backups.getByRole("button", { name: "Create backup" }).click();
+  const list = backups.getByRole("list", { name: "Backups" });
   await expect(list.getByRole("listitem")).toHaveCount(1, { timeout: 30_000 });
   await expect(list.getByText(/screenshots?$/)).toBeVisible();
 
@@ -257,9 +321,8 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
   );
   expect(await download.failure()).toBeNull();
 
-  page.once("dialog", (dialog) => dialog.accept());
   await list.getByRole("button", { name: /Delete backup from/ }).click();
-  await expect(panel.getByText("No backups yet.")).toBeVisible();
+  await expect(backups.getByText("No backups yet.")).toBeVisible();
 });
 
 test("update panel shows progress, reconnects and retains completion logs", async ({

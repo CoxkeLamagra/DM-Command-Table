@@ -24,7 +24,7 @@ Campaigns are private by default. Only the owner can share or delete a campaign.
 
 ### Administration sections
 
-Administration opens **Update Application** and provides five tabs. The tab bar has a dark background, a yellow selected tab with black text, and gray inactive labels. Tabs wrap into two columns on small screens and support keyboard navigation. Switching sections retains unsaved settings/account fields and update progress while Administration remains open.
+Administration opens **Update Application** and provides six tabs. The tab bar has a dark background, a yellow selected tab with black text, and gray inactive labels. Tabs wrap into two columns on small screens and support keyboard navigation. Switching sections retains unsaved settings/account fields and update progress while Administration remains open.
 
 | Section                | Controls                                                                                                   |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -32,6 +32,7 @@ Administration opens **Update Application** and provides five tabs. The tab bar 
 | Server Settings        | Cookie/session settings, screenshot quotas, retention and database storage metrics                         |
 | Account Administration | Registration, account creation, usernames/display names, administrator roles, password resets and deletion |
 | Screenshot Library     | Browse, upload and delete local screenshots                                                                |
+| Recent Errors          | Server errors since the last start, with request id and stack; Clear empties the list                      |
 | Backups                | List the server's verified backups, create one now, download one as `.tar.gz` and delete old ones          |
 
 ### Local user administration
