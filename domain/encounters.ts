@@ -1,3 +1,4 @@
+import type { AbilityScores, MonsterCombatStats } from "./monster-stats";
 export type PreparedMonster = {
   id: string;
   monsterId: string;
@@ -56,6 +57,8 @@ export type CombatSnapshot = {
   armorClass: number;
   spellSlots: number[];
   tags?: Array<{ id: string; name: string; color: string | null }>;
+  abilityScores?: AbilityScores | null;
+  combatStats?: MonsterCombatStats;
 };
 
 export type Combatant = {

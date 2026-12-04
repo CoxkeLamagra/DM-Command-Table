@@ -5,6 +5,7 @@ import {
   emptyRuntime,
   runtimeForSnapshot,
   snapshotMonster,
+  withCombatStats,
 } from "../../domain/combat-runtime.ts";
 import { createBestiaryRepository } from "../bestiary/bestiary-repository.ts";
 import { orderedCombatants, uniquePlayers } from "../../domain/combat.ts";
@@ -169,16 +170,19 @@ export function replaceCombatants(
       combatant.snapshot ??
       priorSnapshot ??
       (source ? snapshotMonster(source) : null);
-    const snapshot = submittedSnapshot
+    const parsedSnapshot = submittedSnapshot
       ? parseInput(combatSnapshotSchema, submittedSnapshot)
       : null;
-    if (snapshot) {
-      snapshot.stats = sanitizeRichText(snapshot.stats);
-      snapshot.token = sanitizeRichText(snapshot.token ?? "");
-      snapshot.abilities = sanitizeRichText(snapshot.abilities);
-      snapshot.spells = sanitizeRichText(snapshot.spells);
-      snapshot.notes = sanitizeRichText(snapshot.notes);
-    }
+    const snapshot = parsedSnapshot
+      ? withCombatStats({
+          ...parsedSnapshot,
+          stats: sanitizeRichText(parsedSnapshot.stats),
+          token: sanitizeRichText(parsedSnapshot.token ?? ""),
+          abilities: sanitizeRichText(parsedSnapshot.abilities),
+          spells: sanitizeRichText(parsedSnapshot.spells),
+          notes: sanitizeRichText(parsedSnapshot.notes),
+        })
+      : null;
     const runtime = parseInput(
       combatRuntimeSchema,
       combatant.runtime ??
@@ -316,7 +320,9 @@ function combatFromRow(
       ...combatant,
       runtime: parseInput(combatRuntimeSchema, JSON.parse(runtime)),
       snapshot: snapshot
-        ? parseInput(combatSnapshotSchema, JSON.parse(snapshot))
+        ? withCombatStats(
+            parseInput(combatSnapshotSchema, JSON.parse(snapshot)),
+          )
         : null,
       conditions: conditions.get(combatant.id) ?? [],
     })),

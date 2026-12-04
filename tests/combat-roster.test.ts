@@ -1,3 +1,4 @@
+import { deriveCombatStats } from "../domain/monster-stats.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -33,6 +34,13 @@ const goblin: Monster = {
   armorClass: 15,
   hitPoints: 7,
   speed: "30 ft.",
+  abilityScores: null,
+  combatStats: deriveCombatStats({
+    challengeRating: "1/4",
+    abilityScores: null,
+    stats: "",
+    abilities: "",
+  }),
   stats: "",
   abilities: "",
   spells: "",

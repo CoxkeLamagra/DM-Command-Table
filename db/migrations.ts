@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { backfillMonsterStats } from "./monster-stats-backfill.ts";
 
 export type Migration = {
   version: number;
   name: string;
   sql: string;
+  /** Data changes SQL cannot express; runs after `sql` in the same transaction. */
+  run?: (database: DatabaseSync) => void;
 };
 
 export const migrations: readonly Migration[] = [
@@ -399,6 +402,22 @@ export const migrations: readonly Migration[] = [
       ALTER TABLE screenshots ADD COLUMN map_grid TEXT;
 `,
   },
+  {
+    version: 6,
+    name: "structured-monster-stats",
+    // Adds abilityScores and combatStats to every stored monster definition.
+    // Definitions are immutable, so the guard is lifted for the backfill only.
+    sql: `
+      DROP TRIGGER monster_definition_immutable;
+`,
+    run(database) {
+      backfillMonsterStats(database);
+      database.exec(`
+        CREATE TRIGGER monster_definition_immutable BEFORE UPDATE ON monster_definitions
+        BEGIN SELECT RAISE(ABORT,'Monster definitions are immutable'); END;
+      `);
+    },
+  },
 ];
 
 export function runMigrations(database: DatabaseSync): void {
@@ -436,6 +455,7 @@ export function runMigrations(database: DatabaseSync): void {
     database.exec("BEGIN IMMEDIATE");
     try {
       database.exec(migration.sql);
+      migration.run?.(database);
       database
         .prepare(
           "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",

@@ -1,17 +1,4 @@
 import { isLocalMediaUrl } from "./local-media.ts";
-export function abilityScores(stats: string) {
-  const text = stats.replace(/<[^>]*>/g, " ");
-  const values = new Map(
-    [...text.matchAll(/\b(STR|DEX|CON|INT|WIS|CHA)\s*[:=]?\s*(-?\d+)\b/gi)].map(
-      (match) => [match[1].toUpperCase(), Number(match[2])],
-    ),
-  );
-  return ["STR", "DEX", "CON", "INT", "WIS", "CHA"].map((name) => ({
-    name,
-    value: values.get(name),
-  }));
-}
-
 export function abilitySections(value: string) {
   if (/<\/?[a-z][a-z0-9]*(?:\s|\/|>)/i.test(value))
     return [{ title: "Traits and Actions", value }];

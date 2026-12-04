@@ -51,6 +51,16 @@ export const storySchema = z.object({
   sessionIds: z.array(idSchema).max(10_000),
 });
 
+const abilityScore = z.number().int().min(0).max(99);
+export const abilityScoresSchema = z.object({
+  str: abilityScore,
+  dex: abilityScore,
+  con: abilityScore,
+  int: abilityScore,
+  wis: abilityScore,
+  cha: abilityScore,
+});
+
 export const monsterSchema = z.object({
   name: z.string().max(200),
   type: z.string().max(200),
@@ -58,6 +68,8 @@ export const monsterSchema = z.object({
   armorClass: z.number().int().nonnegative(),
   hitPoints: z.number().int().nonnegative(),
   speed: z.string().max(500),
+  // Omitted by older clients: the server then reads the scores from `stats`.
+  abilityScores: abilityScoresSchema.nullable().optional(),
   stats: z.string().max(20_000),
   token: z.string().max(20_000).default(""),
   abilities: z.string().max(1_000_000),
@@ -131,6 +143,7 @@ export const combatSnapshotSchema = z.object({
   challengeRating: z.string().max(40),
   speed: z.string().max(200),
   source: z.string().max(120),
+  abilityScores: abilityScoresSchema.nullable().optional(),
   stats: z.string().max(1000000),
   token: z.string().max(20_000).default(""),
   abilities: z.string().max(1000000),

@@ -1,4 +1,5 @@
 import type { Combatant, CombatRuntime, CombatSnapshot } from "./encounters.ts";
+import { deriveCombatStats, parseAbilityScores } from "./monster-stats.ts";
 export function emptyRuntime(): CombatRuntime {
   return {
     temporaryHitPoints: 0,
@@ -26,6 +27,21 @@ export function snapshotMonster(
     source: source.source ?? "",
     spellSlots: [...(source.spellSlots ?? [])],
     tags: (source.tags ?? []).map((tag) => ({ ...tag })),
+    abilityScores: source.abilityScores && { ...source.abilityScores },
+  };
+}
+
+// Snapshots keep only what the DM can edit; the numbers are re-derived from it,
+// and snapshots taken before structured scores fall back to the legacy text.
+export function withCombatStats(snapshot: CombatSnapshot): CombatSnapshot {
+  const abilityScores =
+    snapshot.abilityScores === undefined
+      ? parseAbilityScores(snapshot.stats)
+      : snapshot.abilityScores;
+  return {
+    ...snapshot,
+    abilityScores,
+    combatStats: deriveCombatStats({ ...snapshot, abilityScores }),
   };
 }
 export function runtimeForSnapshot(snapshot: CombatSnapshot): CombatRuntime {
