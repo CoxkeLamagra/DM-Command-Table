@@ -2,19 +2,13 @@ import type { Instrumentation } from "next";
 
 /** Process-wide hooks: log crashes and render errors that no route catches. */
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  const { logger } = await import("./server/support/logger.ts");
-  const { APPLICATION_VERSION } = await import("./lib/version.ts");
-  logger.info("Server starting", {
-    version: APPLICATION_VERSION,
-    node: process.version,
-  });
-  process.on("unhandledRejection", (error) => {
-    logger.error("Unhandled promise rejection", { error });
-  });
-  process.on("uncaughtExceptionMonitor", (error, origin) => {
-    logger.error("Uncaught exception", { error, origin });
-  });
+  // Next.js recommends this exact shape: the bundler removes the import for
+  // the Edge runtime, so Node.js APIs never reach the Edge bundle.
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    const { registerNodeInstrumentation } =
+      await import("./instrumentation-node.ts");
+    registerNodeInstrumentation();
+  }
 }
 
 export const onRequestError: Instrumentation.onRequestError = async (

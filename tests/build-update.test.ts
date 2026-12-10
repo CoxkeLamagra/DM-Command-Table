@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildUpdate,
@@ -6,6 +6,14 @@ import {
   validateTarget,
   UPDATE_REPOSITORY,
 } from "../deploy/debian-13/build-update.mjs";
+
+// buildUpdate prints "@@STEP ..." progress lines for the updater. Keep them
+// out of the test output: during a real update the tests run inside the
+// update build, and the updater would otherwise read these lines as steps.
+test.beforeEach(() => {
+  mock.method(console, "log", () => {});
+});
+test.afterEach(() => mock.restoreAll());
 
 test("automatic update selects the latest stable v12 tag and rejects target injection", () => {
   assert.equal(
