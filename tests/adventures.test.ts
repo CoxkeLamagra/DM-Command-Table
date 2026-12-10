@@ -177,7 +177,10 @@ test("one session per chapter, with the whole chapter in its notes", async () =>
   assert.doesNotMatch(cave, /<font/);
   assert.match(cave, /Four goblins attack\. A DC 12 Perception check/);
   assert.match(cave, /\(Map: Cave Map, not included\)/);
-  assert.match(cave, /<li><strong>Loot\.<\/strong> potion of healing<\/li>/);
+  assert.match(
+    cave,
+    /<li><strong>Loot\.<\/strong> <span data-rule="item:potion of healing:XDMG">potion of healing<\/span><\/li>/,
+  );
   assert.match(cave, /d4: 2–4 · Event: Nothing/);
   assert.match(cave, /<strong>Chasm<\/strong>/);
   assert.match(cave, /Text inside a new entry type\./);

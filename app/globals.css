@@ -169,6 +169,23 @@ body {
   text-transform: uppercase;
   color: var(--muted-foreground);
 }
+/* Spell, item and condition names that open the rules lookup. */
+.rich-text [data-rule] {
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in oklab, currentColor 50%, transparent);
+  text-underline-offset: 2px;
+}
+.rich-text:not([contenteditable]) [data-rule] {
+  cursor: pointer;
+}
+.rich-text [data-rule]:hover {
+  text-decoration-style: solid;
+}
+.rich-text [data-rule]:focus-visible {
+  outline: 2px solid var(--color-amber-300);
+  outline-offset: 1px;
+}
+
 .rich-text figure {
   margin: 0.75rem 0;
 }

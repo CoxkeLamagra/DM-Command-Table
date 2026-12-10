@@ -6,6 +6,10 @@ import type { Combatant, MonsterSummary, Player } from "@/domain/types";
 import { displayName } from "./combat-roster";
 import { combatantKindClasses, hitPointPercent } from "./combat-state";
 import { combatantSummary } from "./combatant-summary";
+import {
+  conditionRuleTitle,
+  useConditionRules,
+} from "@/features/reference/condition-rules";
 
 /** The initiative order: one selectable row per combatant. */
 export function InitiativeList({
@@ -23,10 +27,14 @@ export function InitiativeList({
   monsters: MonsterSummary[];
   onSelect: (id: string) => void;
 }) {
+  const conditionRule = useConditionRules();
   return (
     <>
       {ordered.map((item, index) => (
         <InitiativeRow
+          conditionTitle={item.conditions
+            .map(({ name }) => conditionRuleTitle(name, conditionRule(name)))
+            .join("\n\n")}
           key={item.id}
           item={item}
           isTurn={index === turn}
@@ -45,12 +53,15 @@ export function InitiativeList({
 }
 
 function InitiativeRow({
+  conditionTitle,
   item,
   isTurn,
   isSelected,
   summary,
   onSelect,
 }: {
+  /** Each condition with its rules text, shown when hovering its icon. */
+  conditionTitle: string;
   item: Combatant;
   isTurn: boolean;
   isSelected: boolean;
@@ -111,10 +122,7 @@ function InitiativeRow({
         />
       </span>
       {item.conditions.length > 0 && (
-        <span
-          className="flex text-violet-300"
-          title={item.conditions.map(({ name }) => name).join(", ")}
-        >
+        <span className="flex text-violet-300" title={conditionTitle}>
           <ConditionIcon name={item.conditions[0].name} />
           {item.conditions.length > 1 && (
             <small>+{item.conditions.length - 1}</small>

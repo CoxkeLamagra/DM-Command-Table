@@ -5,7 +5,13 @@ import { ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConditionIcon, DEFAULT_CONDITIONS } from "./condition-icons";
-import { ConditionRule } from "@/features/reference/condition-rules";
+import {
+  ConditionRule,
+  conditionRuleTitle,
+  useConditionRules,
+} from "@/features/reference/condition-rules";
+import { blocksPlainText } from "@/domain/rules-reference";
+import { useReference } from "@/features/reference/reference-drawer";
 import type { CombatCondition, Combatant } from "@/domain/encounters";
 type Props = {
   combatant: Combatant;
@@ -19,6 +25,9 @@ export function ConditionsEditor({ combatant, editable, update }: Props) {
     useState<NonNullable<CombatCondition["timing"]>>("start-turn");
   const [requiresSave, setRequiresSave] = useState(false);
   const current = combatant;
+  const conditionRule = useConditionRules();
+  const reference = useReference();
+  const preview = conditionRule(condition);
   function addCondition() {
     const name = condition.trim();
     if (
@@ -280,6 +289,7 @@ export function ConditionsEditor({ combatant, editable, update }: Props) {
                       <DropdownMenu.Item
                         key={name}
                         onSelect={() => setCondition(name)}
+                        title={conditionRuleTitle(name, conditionRule(name))}
                         className="flex cursor-pointer items-center gap-2 rounded px-3 py-2 text-sm outline-none data-[highlighted]:bg-white/10"
                       >
                         <ConditionIcon name={name} /> {name}
@@ -334,6 +344,31 @@ export function ConditionsEditor({ combatant, editable, update }: Props) {
             >
               <Plus /> Add
             </Button>
+          </div>
+        )}
+        {editable && preview && (
+          <div
+            role="note"
+            aria-label={`${preview.name} rules`}
+            className="mt-2 rounded-lg border border-white/10 bg-white/[0.03] p-2 text-xs text-stone-300"
+          >
+            <p className="line-clamp-3 whitespace-pre-line">
+              <strong className="text-stone-100">{preview.name}.</strong>{" "}
+              {blocksPlainText(preview.blocks)}
+            </p>
+            <button
+              type="button"
+              className="mt-1 text-amber-200 underline decoration-dotted underline-offset-2"
+              onClick={() =>
+                reference?.open({
+                  kind: "condition",
+                  name: preview.name,
+                  source: preview.source,
+                })
+              }
+            >
+              Read the rules for {preview.name}
+            </button>
           </div>
         )}
       </section>
