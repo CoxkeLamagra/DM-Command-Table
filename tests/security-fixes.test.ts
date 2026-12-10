@@ -191,6 +191,10 @@ test("SQLite page ceiling protects writes outside the transaction wrapper", asyn
   const { applyDatabasePageLimit } =
     await import("../server/security/storage-budget.ts");
   const { apiError } = await import("../server/http/http.ts");
+  const { setLogWriter } = await import("../server/support/logger.ts");
+  const logged: string[] = [];
+  // apiError logs the expected 413; keep it out of the update log.
+  setLogWriter((_level, line) => logged.push(line));
   const previous = process.env.DM_COMMAND_TABLE_DATABASE_LIMIT_MB;
   process.env.DM_COMMAND_TABLE_DATABASE_LIMIT_MB = "1";
   const db = new DatabaseSync(":memory:");
@@ -204,7 +208,9 @@ test("SQLite page ceiling protects writes outside the transaction wrapper", asyn
       assert.equal(apiError(error).status, 413);
     }
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM content").get()!.n, 0);
+    assert.match(logged.join("\n"), /Database storage limit reached/);
   } finally {
+    setLogWriter(null);
     db.close();
     if (previous === undefined)
       delete process.env.DM_COMMAND_TABLE_DATABASE_LIMIT_MB;
