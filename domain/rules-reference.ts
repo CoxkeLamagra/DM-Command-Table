@@ -466,3 +466,27 @@ export function fuzzyScore(query: string, name: string): number {
 export function spellLevelLabel(level: number): string {
   return level === 0 ? "Cantrip" : `Level ${level}`;
 }
+
+/** Blocks as plain text, one line per paragraph or list item (for titles). */
+export function blocksPlainText(blocks: Block[]): string {
+  const lines: string[] = [];
+  const walk = (items: Block[]) => {
+    for (const block of items) {
+      if (block.type === "p") lines.push(inlineText(block.content));
+      else if (block.type === "list")
+        for (const item of block.items) {
+          const text = blocksPlainText(item);
+          if (text) lines.push(`• ${text.replace(/\n/g, " ")}`);
+        }
+      else if (block.type === "table")
+        for (const row of block.rows)
+          lines.push(row.map(inlineText).join(": "));
+      else {
+        if (block.name) lines.push(`${block.name}.`);
+        walk(block.blocks);
+      }
+    }
+  };
+  walk(blocks);
+  return lines.filter(Boolean).join("\n");
+}

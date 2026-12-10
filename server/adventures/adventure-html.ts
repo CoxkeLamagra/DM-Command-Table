@@ -9,6 +9,31 @@
  */
 
 import { mapPath } from "./adventure-maps.ts";
+import {
+  RULE_LINK_ATTRIBUTE,
+  ruleLinkValue,
+} from "../../domain/rich-text-policy.ts";
+
+const RULE_TAGS: Record<string, "spell" | "item" | "condition"> = {
+  spell: "spell",
+  item: "item",
+  condition: "condition",
+  status: "condition",
+};
+const RULE_SOURCES = { spell: "PHB", item: "DMG", condition: "PHB" };
+
+/** A spell, item or condition reference as a link to the rules lookup. */
+function ruleLink(tag: string, parts: string[], text: string): string | null {
+  const kind = RULE_TAGS[tag];
+  // Nested tags were rendered already; a name with markup is not linked.
+  const name = parts[0]?.trim();
+  if (!kind || !name || /[<>]/.test(name)) return null;
+  const source = parts[1]?.trim() || RULE_SOURCES[kind];
+  const value = ruleLinkValue({ kind, name, source });
+  return value
+    ? `<span ${RULE_LINK_ATTRIBUTE}="${value}">${text}</span>`
+    : null;
+}
 
 const MAX_DEPTH = 40;
 
@@ -117,10 +142,13 @@ function renderTag(tag: string, content: string): string {
       return parts.length >= 6 && parts[parts.length - 1]
         ? parts[parts.length - 1]!
         : first;
-    default:
-      return DISPLAY_THIRD.has(tag) && parts.length >= 3 && parts[2]
-        ? parts[2]
-        : first;
+    default: {
+      const text =
+        DISPLAY_THIRD.has(tag) && parts.length >= 3 && parts[2]
+          ? parts[2]
+          : first;
+      return ruleLink(tag, parts, text) ?? text;
+    }
   }
 }
 

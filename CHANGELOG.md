@@ -2,6 +2,13 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.18.0 — 2026-12-10
+
+- **Links in notes**: campaigns made with **From adventure** now link the spells, items and conditions the adventure mentions to the **Rules lookup**; they show with a dotted underline. Where notes are read-only, click the name (or Tab to it and press Enter). In a notes editor, clicking a name shows **Look up …** in the editor's toolbar, and Ctrl+click (⌘+click on a Mac) opens it straight away, so you can still click into the text to edit it. Notes imported before this release have no links; create the campaign from the adventure again to get them.
+- **Condition rules everywhere in Combat**: the condition icon in the initiative list shows each condition's rules when you hover over it, the default condition menu shows them for each choice, and the rules of the condition typed in **Condition name** show below the form before you add it, with **Read the rules** to open them in the lookup.
+- **Maintenance**: the linter's `minimatch` moves from 11.0.9 to 11.0.10 for a newly published low-severity advisory (GHSA-3924-r96c-gp9w), which made the update build's dependency audit fail. It is only used by development tools.
+- **Existing servers need no manual step**: update from the Administration page as usual. Notes keep one new attribute, a `data-rule` link on a span, accepted only as `spell|item|condition:name[:SOURCE]`; campaign exports carry it and older releases drop it on import. No API, schema, helper or Nginx change.
+
 ## 12.17.0 — 2026-12-04
 
 - **Rules lookup**: press **/** on any screen, or choose **Rules lookup** in the sidebar, to search the spells, magic and mundane items and conditions of the server's local 5etools copy without leaving what you are doing. Search is forgiving ("fbal" finds Fireball), Enter opens the best match, and filters narrow spells by level, school and class and items by rarity and type. Each entry shows its full rules text (casting time, range, components and duration; damage, properties, weight and value), and spells, items and conditions named in that text are links. Pin entries with the star to keep them at the top of the lookup; Esc goes back, then closes.

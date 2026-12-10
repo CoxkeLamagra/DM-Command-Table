@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Tooltip } from "radix-ui";
 import { loadConditionRules } from "@/features/shared/api";
 import {
+  blocksPlainText,
   normalizeSearch,
   type EditionFilter,
   type ReferenceDetail,
@@ -45,8 +46,11 @@ function conditionRules(edition: EditionFilter) {
   return found;
 }
 
-/** The rules text of a condition in the chosen edition, or null when unknown. */
-export function useConditionRule(name: string): ReferenceDetail | null {
+/**
+ * Looks up conditions by Combat's names in the chosen edition. The function
+ * answers null until the list has loaded and for names the rules do not know.
+ */
+export function useConditionRules(): (name: string) => ReferenceDetail | null {
   const { edition } = useReferencePreferences();
   const [rules, setRules] = useState<Map<string, ReferenceDetail> | null>(null);
   useEffect(() => {
@@ -59,7 +63,20 @@ export function useConditionRule(name: string): ReferenceDetail | null {
       active = false;
     };
   }, [edition]);
-  return rules?.get(conditionRuleName(name)) ?? null;
+  return (name) => rules?.get(conditionRuleName(name)) ?? null;
+}
+
+/** "Prone: A prone creature's only movement option…" for a native tooltip. */
+export function conditionRuleTitle(
+  name: string,
+  rule: ReferenceDetail | null,
+): string {
+  return rule ? `${name}: ${blocksPlainText(rule.blocks)}` : name;
+}
+
+/** The rules text of a condition in the chosen edition, or null when unknown. */
+export function useConditionRule(name: string): ReferenceDetail | null {
+  return useConditionRules()(name);
 }
 
 /**

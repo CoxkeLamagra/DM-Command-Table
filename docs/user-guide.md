@@ -160,6 +160,8 @@ The edition menu at the top chooses between **2024 rules** (the default), **2014
 
 Spell names in a monster's spellcasting lines (**At will:**, **1/day each:**, **Level 3 (3 slots):**) open the lookup, in the Bestiary and in Combat. Over a Bestiary entry the lookup takes the keyboard until you close it. In **Combat** it stays open beside the initiative list and the single-key shortcuts keep working outside it. Hover over or focus a condition on a combatant to read its rules, and click it to open them in the lookup.
 
+Campaigns made with **From adventure** link the spells, items and conditions the adventure mentions; they show with a dotted underline. In read-only notes, click one (or Tab to it and press Enter) to open it in the lookup. In a notes editor, a click shows **Look up …** in the editor's toolbar and Ctrl+click (⌘+click on a Mac) opens it directly. In Combat, the condition icon in the initiative list and each entry of the default condition menu show the rules when you hover over them, and the rules of the condition typed in **Condition name** show below the form before you add it.
+
 The lookup reads the server's local 5etools copy (see [Bestiary import sources](operations.md#bestiary-import-sources)). Without one it says there is nothing to look up.
 
 ### Live combat tracking

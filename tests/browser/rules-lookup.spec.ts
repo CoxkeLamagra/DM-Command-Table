@@ -147,7 +147,14 @@ test("monster spells and combat conditions open the rules lookup", async ({
     .click();
   if (await picker.isVisible()) await page.keyboard.press("Escape");
   await page.getByLabel("Condition name", { exact: true }).fill("Prone");
+  // The rules show while choosing the condition, before adding it.
+  await expect(page.getByRole("note", { name: "Prone rules" })).toContainText(
+    "While you have the Prone condition",
+  );
   await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(
+    page.locator('button[data-combatant-row] [title^="Prone: While"]'),
+  ).toHaveCount(1);
   const prone = page.getByRole("button", { name: "Prone: show the rules" });
   await prone.hover();
   await expect(page.getByRole("tooltip")).toContainText(
@@ -165,4 +172,37 @@ test("monster spells and combat conditions open the rules lookup", async ({
   await expect(
     page.getByText(/Look up a spell, item or condition/),
   ).toBeVisible();
+});
+
+test("spell, item and condition names in notes open the rules lookup", async ({
+  page,
+}) => {
+  const { campaign } = await signIn(page);
+  const session = (
+    await (
+      await page.request.post(`/api/campaigns/${campaign.id}/sessions`, {
+        data: {
+          title: "Into the cave",
+          date: "",
+          notes:
+            '<p>The shaman casts <span data-rule="spell:hold person:PHB">hold person</span> and drops a <span data-rule="item:Bag of Holding:DMG">bag</span>.</p>',
+          status: "planned",
+          sortOrder: 0,
+        },
+      })
+    ).json()
+  ).session;
+  await page.goto(`/campaigns/${campaign.id}/sessions/${session.id}`);
+  const notes = page.getByRole("textbox", { name: /notes/i }).first();
+  // In the editor a click offers the lookup; it does not jump away while typing.
+  await notes.getByText("hold person").click();
+  await page.getByRole("button", { name: "Look up hold person" }).click();
+  const drawer = page.getByRole("dialog", { name: "Rules lookup" });
+  await expect(
+    drawer.getByRole("heading", { name: "Hold Person" }),
+  ).toBeVisible();
+  await drawer.getByRole("button", { name: "Close rules lookup" }).click();
+  // A link to the 2014 printing opens the 2024 one under the 2024 rules.
+  await notes.getByText("bag").click({ modifiers: ["ControlOrMeta"] });
+  await expect(drawer.getByText("XDMG · 2024 rules")).toBeVisible();
 });

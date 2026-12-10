@@ -14,6 +14,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  BookOpenText,
   Bold as BoldIcon,
   Heading,
   Italic,
@@ -24,7 +25,14 @@ import {
   RemoveFormatting,
   Underline,
 } from "lucide-react";
-import { isSafeColor, RICH_TEXT_TAGS } from "@/domain/rich-text-policy";
+import {
+  isSafeColor,
+  parseRuleLink,
+  type RuleLink,
+  RICH_TEXT_TAGS,
+  RULE_LINK_ATTRIBUTE,
+} from "@/domain/rich-text-policy";
+import { useReference } from "@/features/reference/reference-drawer";
 
 const ALLOWED_TAGS = new Set(RICH_TEXT_TAGS.map((tag) => tag.toUpperCase()));
 
@@ -47,6 +55,9 @@ export function RichTextEditor({
   // The stored image last clicked in the editor, offered for map printing.
   const [selectedImage, setSelectedImage] = useState<PrintTarget | null>(null);
   const [printing, setPrinting] = useState<PrintTarget | null>(null);
+  // The rules lookup link last clicked in the editor, offered to open.
+  const [selectedRule, setSelectedRule] = useState<RuleLink | null>(null);
+  const reference = useReference();
 
   useEffect(() => {
     const element = editor.current;
@@ -165,6 +176,17 @@ export function RichTextEditor({
         >
           <RemoveFormatting />
         </FormatButton>
+        {selectedRule && reference && (
+          <button
+            type="button"
+            className="ml-auto flex h-8 items-center gap-1.5 rounded px-2 text-xs text-stone-300 hover:bg-white/5 hover:text-amber-200"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => reference.open(selectedRule)}
+          >
+            <BookOpenText className="size-4" />
+            Look up {selectedRule.name}
+          </button>
+        )}
         {selectedImage && (
           <button
             type="button"
@@ -190,13 +212,24 @@ export function RichTextEditor({
         data-placeholder={placeholder ?? ""}
         className={`rich-text ${className} overflow-y-auto px-3 py-2 text-sm leading-7 text-stone-200 outline-none empty:before:pointer-events-none empty:before:text-stone-600 empty:before:content-[attr(data-placeholder)] [&_ol]:ml-6 [&_ol]:list-decimal [&_ul]:ml-6 [&_ul]:list-disc`}
         onInput={(event) => onChange(event.currentTarget.innerHTML)}
-        onClick={(event) =>
+        onClick={(event) => {
           setSelectedImage(
             event.target instanceof HTMLImageElement
               ? printTarget(event.target)
               : null,
-          )
-        }
+          );
+          const rule =
+            event.target instanceof Element
+              ? parseRuleLink(
+                  event.target
+                    .closest(`[${RULE_LINK_ATTRIBUTE}]`)
+                    ?.getAttribute(RULE_LINK_ATTRIBUTE),
+                )
+              : null;
+          setSelectedRule(rule);
+          // Ctrl/⌘+click opens it straight away, as links do in editors.
+          if (rule && (event.ctrlKey || event.metaKey)) reference?.open(rule);
+        }}
         onKeyUp={rememberSelection}
         onMouseUp={rememberSelection}
         onSelect={rememberSelection}
@@ -268,9 +301,25 @@ export function RichTextContent({
     () => false,
   );
   const html = useMemo(
-    () => (hydrated ? sanitizeRichText(editableHtml(value)) : ""),
+    () =>
+      hydrated
+        ? // Rules lookup links can be reached with Tab and Enter.
+          sanitizeRichText(editableHtml(value)).replaceAll(
+            `<span ${RULE_LINK_ATTRIBUTE}=`,
+            `<span tabindex="0" role="link" ${RULE_LINK_ATTRIBUTE}=`,
+          )
+        : "",
     [hydrated, value],
   );
+  const reference = useReference();
+  const openRule = (target: EventTarget) => {
+    if (!(target instanceof Element)) return false;
+    const element = target.closest(`[${RULE_LINK_ATTRIBUTE}]`);
+    const link = parseRuleLink(element?.getAttribute(RULE_LINK_ATTRIBUTE));
+    if (!link || !reference) return false;
+    reference.open(link);
+    return true;
+  };
   const [printing, setPrinting] = useState<PrintTarget | null>(null);
   if (!html) return null;
   // Expanding a stored image shows a "Print map" button right below it.
@@ -305,6 +354,7 @@ export function RichTextContent({
         dangerouslySetInnerHTML={{ __html: html }}
         onClick={(event) => {
           const target = event.target;
+          if (openRule(target)) return;
           if (target instanceof HTMLImageElement) toggle(target);
           else if (
             target instanceof HTMLElement &&
@@ -313,6 +363,10 @@ export function RichTextContent({
             openPrint(target);
         }}
         onKeyDown={(event) => {
+          if (event.key === "Enter" && openRule(event.target)) {
+            event.preventDefault();
+            return;
+          }
           if (
             (event.key === "Enter" || event.key === " ") &&
             event.target instanceof HTMLImageElement
@@ -378,6 +432,10 @@ function sanitizeRichText(value: string): string {
       element.tagName === "IMG" ? (element.getAttribute("src") ?? "") : "";
     const imageAlt =
       element.tagName === "IMG" ? (element.getAttribute("alt") ?? "") : "";
+    const ruleLink =
+      element.tagName === "SPAN"
+        ? element.getAttribute(RULE_LINK_ATTRIBUTE)
+        : null;
     for (const attribute of Array.from(element.attributes))
       element.removeAttribute(attribute.name);
     if (element.tagName === "IMG" && isLocalMediaUrl(imageSource)) {
@@ -389,6 +447,8 @@ function sanitizeRichText(value: string): string {
       element.setAttribute("tabindex", "0");
       element.setAttribute("role", "button");
     }
+    if (ruleLink && parseRuleLink(ruleLink))
+      element.setAttribute(RULE_LINK_ATTRIBUTE, ruleLink);
     if (color && isSafeColor(color))
       (element as HTMLElement).style.color = color;
   }

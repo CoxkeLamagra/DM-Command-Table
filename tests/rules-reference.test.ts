@@ -3,6 +3,7 @@ import test from "node:test";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import {
+  blocksPlainText,
   entriesToBlocks,
   fuzzyScore,
   normalizeSearch,
@@ -10,6 +11,9 @@ import {
   plainReferenceText,
 } from "../domain/rules-reference.ts";
 import { splitSpellList, spellListLine } from "../domain/spell-list.ts";
+import { parseRuleLink, ruleLinkValue } from "../domain/rich-text-policy.ts";
+import { sanitizeRichText } from "../server/security/sanitize-rich-text.ts";
+import { renderInline } from "../server/adventures/adventure-html.ts";
 import {
   findRulesReference,
   listConditionRules,
@@ -426,5 +430,68 @@ test("stored favourites are validated", () => {
       { kind: "spell", name: "Fireball", source: "XPHB" },
       { kind: "condition", name: "Prone", source: undefined },
     ],
+  );
+});
+
+test("notes keep rules lookup links only in their exact shape", () => {
+  assert.deepEqual(parseRuleLink("spell:Fireball:XPHB"), {
+    kind: "spell",
+    name: "Fireball",
+    source: "XPHB",
+  });
+  assert.deepEqual(parseRuleLink("condition:prone"), {
+    kind: "condition",
+    name: "prone",
+    source: undefined,
+  });
+  for (const bad of [
+    "monster:Goblin",
+    "spell:",
+    "spell: ",
+    'spell:a"b',
+    "spell:<b>",
+    "spell:x:bad source",
+    "",
+    null,
+  ])
+    assert.equal(parseRuleLink(bad), null, String(bad));
+  assert.equal(
+    ruleLinkValue({ kind: "item", name: "Bag of Holding", source: "XDMG" }),
+    "item:Bag of Holding:XDMG",
+  );
+  assert.equal(ruleLinkValue({ kind: "item", name: "Salt & pepper" }), null);
+  assert.equal(
+    sanitizeRichText(
+      '<p><span data-rule="spell:Fireball:XPHB" onclick="x()">fireball</span> <span data-rule="javascript:alert(1)" style="color: red">bad</span></p>',
+    ),
+    '<p><span data-rule="spell:Fireball:XPHB">fireball</span> <span style="color:red">bad</span></p>',
+  );
+});
+
+test("adventure text links spells, items and conditions to the rules lookup", () => {
+  assert.equal(
+    renderInline(
+      "Cast {@spell fireball}, drink a {@item potion of healing|XDMG|healing potion}, fall {@condition prone} or keep {@status concentration|XPHB}.",
+    ),
+    'Cast <span data-rule="spell:fireball:PHB">fireball</span>, drink a <span data-rule="item:potion of healing:XDMG">healing potion</span>, fall <span data-rule="condition:prone:PHB">prone</span> or keep <span data-rule="condition:concentration:XPHB">concentration</span>.',
+  );
+  // Names that cannot be a link stay plain text.
+  assert.equal(renderInline("{@item Salt & pepper}"), "Salt &amp; pepper");
+  assert.equal(
+    renderInline("{@creature goblin} and {@skill Perception}"),
+    "goblin and Perception",
+  );
+});
+
+test("condition rules become plain text for native tooltips", () => {
+  assert.equal(
+    blocksPlainText(
+      entriesToBlocks([
+        "Intro.",
+        { type: "list", items: ["Can't move.", "Falls {@condition prone}."] },
+        { type: "entries", name: "Speed 0", entries: ["Your Speed is 0."] },
+      ]),
+    ),
+    "Intro.\n• Can't move.\n• Falls prone.\nSpeed 0.\nYour Speed is 0.",
   );
 });
