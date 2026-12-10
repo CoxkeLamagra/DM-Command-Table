@@ -2,6 +2,12 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.18.1 — 2026-12-10
+
+- **Cleaner update log**: the update log no longer shows output from the tests that run during an update. A test's expected "Database storage limit reached" message and the updater tests' made-up `@@STEP fetch … Resolved … to aaaa…` lines looked like errors but were not. The updater reads `@@STEP` lines to show its progress, so those test lines could also briefly mark the test step as done while tests were still running.
+- **No more Edge Runtime warnings in the build**: the three Turbopack warnings about `process.on` and `process.version` are gone. The server start-up hooks now live in `instrumentation-node.ts`, which only the Node.js server loads; what they do is unchanged.
+- **Existing servers need no manual step**: update from the Administration page as usual. No API, schema, helper or Nginx change.
+
 ## 12.18.0 — 2026-12-10
 
 - **Links in notes**: campaigns made with **From adventure** now link the spells, items and conditions the adventure mentions to the **Rules lookup**; they show with a dotted underline. Where notes are read-only, click the name (or Tab to it and press Enter). In a notes editor, clicking a name shows **Look up …** in the editor's toolbar, and Ctrl+click (⌘+click on a Mac) opens it straight away, so you can still click into the text to edit it. Notes imported before this release have no links; create the campaign from the adventure again to get them.
