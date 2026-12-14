@@ -35,17 +35,42 @@ function folderBytes(folder: string): number {
   return total;
 }
 
+/*
+ * A finished backup never changes, but walking a large image library on every
+ * poll blocks the server while Administration waits for a new backup. Sizes
+ * are kept per folder and manifest, so a replaced backup is measured again.
+ */
+const sizeCache = new Map<string, { stamp: string; bytes: number }>();
+
+function cachedFolderBytes(folder: string, manifestStamp: string): number {
+  const cached = sizeCache.get(folder);
+  if (cached?.stamp === manifestStamp) return cached.bytes;
+  const bytes = folderBytes(folder);
+  sizeCache.set(folder, { stamp: manifestStamp, bytes });
+  return bytes;
+}
+
 function summary(root: string, name: string): BackupSummary | null {
   const folder = path.join(root, name);
   try {
-    const manifest = JSON.parse(
-      readFileSync(path.join(folder, "manifest.json"), "utf8"),
-    ) as { format?: string; createdAt?: string; screenshotCount?: number };
+    // Only real folders: a link named like a backup could point anywhere.
+    if (!lstatSync(folder).isDirectory()) return null;
+    const manifestPath = path.join(folder, "manifest.json");
+    const manifestStat = lstatSync(manifestPath);
+    if (!manifestStat.isFile()) return null;
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      format?: string;
+      createdAt?: string;
+      screenshotCount?: number;
+    };
     if (manifest.format !== "dmct-local-backup") return null;
     return {
       name,
       createdAt: manifest.createdAt ?? "",
-      sizeBytes: folderBytes(folder),
+      sizeBytes: cachedFolderBytes(
+        folder,
+        `${manifestStat.ino}:${manifestStat.mtimeMs}:${manifestStat.size}`,
+      ),
       screenshotCount: manifest.screenshotCount ?? 0,
     };
   } catch {
@@ -68,6 +93,10 @@ export function listBackups(): BackupState {
         .filter((backup): backup is BackupSummary => backup !== null)
         .sort((a, b) => b.name.localeCompare(a.name))
     : [];
+  // Forget sizes of backups pruned by retention or removed by hand.
+  const listed = new Set(backups.map((backup) => path.join(root, backup.name)));
+  for (const folder of sizeCache.keys())
+    if (!listed.has(folder)) sizeCache.delete(folder);
   let keep: number | null = null;
   try {
     keep = backupRetention(process.env.DM_COMMAND_TABLE_BACKUP_KEEP);
@@ -176,6 +205,7 @@ export function createBackup(): Promise<string> {
 export function deleteBackup(name: string): void {
   const folder = backupFolder(name);
   rmSync(folder, { recursive: true, force: true });
+  sizeCache.delete(folder);
 }
 
 export function downloadBackup(name: string): Response {

@@ -2,6 +2,15 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.18.2 — 2026-12-14
+
+- **Security: no more server stalls from huge stat blocks**: a monster or Combat entry whose stat text held a very long **Skills** or **Saving throws** line, or a very long run of digits, made the server spend minutes working out its combat numbers, during which no one could use the application. Combat recalculates those numbers each time it loads, so one such entry could keep stalling the server. They are now worked out in a fraction of a second whatever the text holds; real stat blocks give the same numbers as before.
+- **Security: backups are only what they say they are**: a link placed in the backup folder under a backup's name is no longer listed, downloaded or deleted from **Administration › Backups**; only real backup folders are.
+- **Logging**: passwords, tokens and cookies are now also redacted when they sit inside nested log details, and a backup started from Administration that fails now shows in **Recent errors**.
+- **Faster Backups tab**: while a new backup runs, the tab no longer re-measures every existing backup every two seconds, which could hold up the server on large image libraries.
+- **Fix**: a monster's legacy stat text now counts as "only ability scores" only when its brackets hold a signed modifier such as (+2) or (−1), as intended.
+- **Existing servers need no manual step**: update from the Administration page as usual. No API, schema, helper or Nginx change.
+
 ## 12.18.1 — 2026-12-10
 
 - **Cleaner update log**: the update log no longer shows output from the tests that run during an update. A test's expected "Database storage limit reached" message and the updater tests' made-up `@@STEP fetch … Resolved … to aaaa…` lines looked like errors but were not. The updater reads `@@STEP` lines to show its progress, so those test lines could also briefly mark the test step as done while tests were still running.

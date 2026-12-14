@@ -5,6 +5,7 @@ import { apiJson, jsonBody } from "@/server/http/http";
 import { withApiUser } from "@/server/http/api-handler";
 import { createBackup, listBackups } from "@/server/administration/backups";
 import { recordAuditEvent } from "@/server/support/audit";
+import { logger } from "@/server/support/logger";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,8 +25,9 @@ export const POST = withApiUser(
       action: "backup-requested",
     });
     // The backup runs on after this answer; the page polls GET for the result.
+    // Logged through the structured logger so it reaches Recent errors.
     createBackup().catch((error: unknown) =>
-      console.error("Backup from Administration failed:", error),
+      logger.error("Backup from Administration failed", { error }),
     );
     return apiJson(listBackups(), 202);
   },

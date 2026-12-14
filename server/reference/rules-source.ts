@@ -20,6 +20,7 @@ import {
   type ReferenceFacets,
   type ReferenceKind,
   type ReferenceProperty,
+  type ReferenceStatus,
   type ReferenceSummary,
 } from "../../domain/rules-reference.ts";
 
@@ -662,14 +663,6 @@ function visible(entry: Indexed, edition: EditionFilter): boolean {
   if (edition === "2014") return !entry.reprint;
   return true;
 }
-
-export type ReferenceStatus = {
-  available: boolean;
-  spells: number;
-  items: number;
-  conditions: number;
-  facets: ReferenceFacets;
-};
 
 const EMPTY_FACETS: ReferenceFacets = {
   classes: [],

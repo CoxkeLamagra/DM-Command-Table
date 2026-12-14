@@ -1,19 +1,13 @@
 import type {
   EditionFilter,
   ReferenceDetail,
-  ReferenceFacets,
   ReferenceKind,
+  ReferenceStatus,
   ReferenceSummary,
 } from "@/domain/rules-reference";
-import { requestJson } from "./transport";
 
-export type ReferenceStatus = {
-  available: boolean;
-  spells: number;
-  items: number;
-  conditions: number;
-  facets: ReferenceFacets;
-};
+export type { ReferenceStatus };
+import { requestJson } from "./transport";
 
 export type ReferenceSearch = {
   q: string;

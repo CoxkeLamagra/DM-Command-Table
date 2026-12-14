@@ -230,6 +230,43 @@ test("legacy ability text parses only when all six scores are present", () => {
     ),
     false,
   );
+  assert.equal(
+    isOnlyAbilityScores("STR 8 DEX 14 (+2) CON 10 INT 10 WIS 8 (−1) CHA 8"),
+    true,
+  );
+  // Only a signed number in brackets is a modifier, not "(x5)".
+  assert.equal(
+    isOnlyAbilityScores("STR 8 DEX 14 CON 10 INT 10 WIS 8 CHA 8 (x5)"),
+    false,
+  );
+});
+
+test("huge pasted stat text is parsed in linear time", () => {
+  const huge = 1_000_000;
+  for (const abilities of [
+    `Skills: ${"ab ".repeat(huge / 3)}`,
+    `Saving throws: ${"str ".repeat(huge / 4)}`,
+    `Bite. ${"1".repeat(huge)}`,
+  ]) {
+    const started = performance.now();
+    deriveCombatStats({
+      challengeRating: "1",
+      abilityScores: null,
+      stats: "",
+      abilities,
+    });
+    // Quadratic scanning took minutes here; linear takes milliseconds.
+    assert.ok(performance.now() - started < 2000, abilities.slice(0, 20));
+  }
+  const stats = deriveCombatStats({
+    challengeRating: "1",
+    abilityScores: null,
+    stats: "",
+    abilities:
+      "Skills: Perception +4, Stealth +6\nBite. Melee Attack Roll: +4, reach 5 ft. Hit: 12345 (2d6 + 2) piercing damage.",
+  });
+  assert.deepEqual(stats.skills, { perception: 4, stealth: 6 });
+  assert.equal(stats.actions[0]?.damage[0]?.average, 12345);
 });
 
 test("old combat snapshots gain structured stats from their text", () => {

@@ -60,6 +60,15 @@ export type ReferenceFacets = {
   rarities: string[];
 };
 
+/** Whether the local copy has spells, items and conditions, and how many. */
+export type ReferenceStatus = {
+  available: boolean;
+  spells: number;
+  items: number;
+  conditions: number;
+  facets: ReferenceFacets;
+};
+
 export const SPELL_SCHOOLS: Record<string, string> = {
   A: "Abjuration",
   C: "Conjuration",

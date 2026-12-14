@@ -97,20 +97,32 @@ export function serializeError(error: unknown): {
   return { name: "NonError", message: clip(String(error)) };
 }
 
-function safeFields(fields: LogFields): LogFields {
+const SECRET_KEY = /password|token|secret|cookie|authorization/i;
+// Deep enough for request details; anything below is summarised.
+const FIELD_DEPTH = 4;
+
+function safeValue(value: unknown, depth: number): unknown {
+  if (value instanceof Error) return serializeError(value);
+  if (typeof value === "string") return clip(value);
+  const plain =
+    Array.isArray(value) ||
+    (typeof value === "object" &&
+      value !== null &&
+      [Object.prototype, null].includes(Object.getPrototypeOf(value)));
+  // Dates, URLs and other objects serialise themselves.
+  if (!plain) return value;
+  if (depth >= FIELD_DEPTH) return "[truncated]";
+  if (Array.isArray(value))
+    return value.map((item) => safeValue(item, depth + 1));
+  return safeFields(value as LogFields, depth + 1);
+}
+
+/** Clips long text and redacts secret-looking keys at every level. */
+function safeFields(fields: LogFields, depth = 0): LogFields {
   const result: LogFields = {};
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined) continue;
-    if (/password|token|secret|cookie|authorization/i.test(key)) {
-      result[key] = "[redacted]";
-      continue;
-    }
-    result[key] =
-      value instanceof Error
-        ? serializeError(value)
-        : typeof value === "string"
-          ? clip(value)
-          : value;
+    result[key] = SECRET_KEY.test(key) ? "[redacted]" : safeValue(value, depth);
   }
   return result;
 }
