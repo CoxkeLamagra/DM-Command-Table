@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -114,6 +116,20 @@ test("Administration creates, lists, downloads and deletes verified backups", as
   assert.throws(() => deleteBackup("restored-by-hand"), /not found/);
   assert.throws(() => deleteBackup("../uploads"), /not found/);
   assert.throws(() => downloadBackup(".."), /not found/);
+
+  // A link named like a backup is not followed, listed, downloaded or deleted.
+  const outside = path.join(paths.root, "outside");
+  cpSync(path.join(paths.backups, first), outside, { recursive: true });
+  const linked = first.replace(/^\d{4}/, "1999");
+  symlinkSync(outside, path.join(paths.backups, linked), "dir");
+  assert.deepEqual(
+    listBackups().backups.map((backup) => backup.name),
+    [first],
+  );
+  assert.throws(() => downloadBackup(linked), /not found/);
+  assert.throws(() => deleteBackup(linked), /not found/);
+  assert.ok(existsSync(path.join(outside, "manifest.json")));
+  rmSync(path.join(paths.backups, linked));
 
   const response = downloadBackup(first);
   assert.match(

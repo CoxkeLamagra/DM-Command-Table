@@ -89,7 +89,7 @@ export function isOnlyAbilityScores(stats: string): boolean {
   if (!parseAbilityScores(stats)) return false;
   return !richTextToPlainText(stats)
     .replace(/\b(STR|DEX|CON|INT|WIS|CHA)\s*[:=]?\s*\(?-?\d+\)?/gi, "")
-    .replace(/\([+-−]?\d+\)/g, "")
+    .replace(/\([+\-−]?\d+\)/g, "")
     .replace(/[\s,;|·]/g, "");
 }
 
@@ -170,16 +170,29 @@ function normalizeDice(text: string): string {
 const sectionTitles =
   /^(Creature details|Traits|Actions|Bonus Actions|Reactions|Legendary Actions|Mythic Actions|Lair Actions)\s*$/i;
 
+/*
+ * Labelled lines (skills, saving throws, initiative…) are short in any real
+ * stat block. Their value is clipped before the scanning patterns below run,
+ * which would otherwise take quadratic time on a huge pasted line and stall
+ * the server, which derives these numbers on every save and Combat load.
+ */
+const LABELLED_LIMIT = 1000;
+
 function labelled(lines: string[], label: RegExp): string | undefined {
   for (const line of lines) {
     const match = line.match(label);
-    if (match) return line.slice(match[0].length).trim();
+    if (match)
+      return line
+        .slice(match[0].length, match[0].length + LABELLED_LIMIT)
+        .trim();
   }
   return undefined;
 }
 
+// `(?<!\d)` starts a number at its first digit only: without it a long run
+// of digits is rescanned from every position (quadratic time).
 const damagePattern =
-  /(\d+)\s*\(\s*(\d+d\d+(?:\s*[+−–-]\s*\d+)?)\s*\)\s*([a-z]+)\s+damage/gi;
+  /(?<!\d)(\d+)\s*\(\s*(\d+d\d+(?:\s*[+−–-]\s*\d+)?)\s*\)\s*([a-z]+)\s+damage/gi;
 const flatDamagePattern =
   /(?:Hit|Failure|Hit or Miss):\s*(\d+)\s+([a-z]+)\s+damage/gi;
 

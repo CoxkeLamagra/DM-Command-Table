@@ -46,6 +46,34 @@ test("log lines are single JSON objects with redacted secrets", () => {
   assert.match(String(entry.time), /^\d{4}-\d\d-\d\dT/);
 });
 
+test("secrets are redacted inside nested fields too", () => {
+  const when = new Date(0);
+  logger.warn("nested", {
+    details: {
+      user: "ann",
+      auth: { bootstrapToken: "t", list: [{ password: "p" }] },
+    },
+    when,
+    recent: true,
+  });
+  const [{ entry }] = lines;
+  assert.deepEqual(entry.details, {
+    user: "ann",
+    auth: { bootstrapToken: "[redacted]", list: [{ password: "[redacted]" }] },
+  });
+  assert.equal(entry.when, when.toISOString());
+  assert.deepEqual(recentErrors()[0]?.details, {
+    details: {
+      user: "ann",
+      auth: {
+        bootstrapToken: "[redacted]",
+        list: [{ password: "[redacted]" }],
+      },
+    },
+    when,
+  });
+});
+
 test("LOG_LEVEL hides lower levels but errors are still remembered", () => {
   process.env.LOG_LEVEL = "error";
   logger.info("quiet");
