@@ -16,18 +16,19 @@ The application is organised into sections in the sidebar.
 | **Story**          | Story beats grouped by chapter, each marked Planned, Active now or Happened, and linked to the sessions where they play out.                                                                                                                                                                              |
 | **Sessions**       | Dated preparation and recap notes for each session, plus any number of prepared encounters. The session play view puts notes, linked story beats, prepared encounters and the Player/NPC roster side by side at the table.                                                                                |
 | **Players / NPCs** | Reusable Player and NPC records with race, class, level, HP, AC and notes, ready to add to encounters without retyping.                                                                                                                                                                                   |
-| **Bestiary**       | The campaign's monsters, each with a visual stat block (AC, HP, speed, abilities, traits, actions, spellcasting) and token image. Create monsters by hand or import them from 5etools data, then edit every field.                                                                                        |
+| **Bestiary**       | The campaign's monsters, each with a visual stat block (AC, HP, speed, ability scores, traits, actions, spellcasting, XP and proficiency bonus) and token image. Create monsters by hand or import them from 5etools data, edit every field, and print their tokens on A4.                                |
 | **Combat**         | The live encounter tracker: initiative and turn order, rounds, HP with damage/heal/undo, temporary HP, conditions with timed expiry and saving-throw prompts, concentration, death saves, legendary actions, spell slots and other resource counters. Load a prepared encounter or add combatants ad hoc. |
 | **Search**         | Full-text search across sessions, stories, players, NPCs and monsters, with highlighted matches that open the exact record.                                                                                                                                                                               |
 | **Rules lookup**   | Press **/** anywhere to look up a spell, item or condition from the local 5etools copy, in the 2014 or 2024 rules, with filters and pinned favourites. Spells in stat blocks and conditions in Combat link straight to it.                                                                                |
 | **Account**        | Your profile and password.                                                                                                                                                                                                                                                                                |
-| **Administration** | For administrators only: application and 5etools updates, server settings, user accounts and the screenshot library.                                                                                                                                                                                      |
+| **Administration** | For administrators only: application and 5etools updates, server settings, user accounts, the screenshot library, recent server errors and backups.                                                                                                                                                       |
 
 A few things work the same everywhere:
 
 - **Rich text notes.** Every notes field supports headings, read-aloud boxes, formatting, colours, and pasted or uploaded screenshots, which are stored on the server.
 - **Sharing.** Campaigns are private by default. The owner can share a campaign with other users on the same server as **Editor** (can change it) or **Viewer** (read-only).
 - **Safe saving.** Each save checks that nobody changed the record in the meantime, so edits from another device are never silently overwritten. Unsaved edits survive a page refresh in the same browser, and Combat has its own undo history.
+- **Printing for the table.** Print a map from the notes on A4 at one grid square per 2.5 cm, split over as many sheets as it needs, and print monster tokens at 2.4 cm so they fit those squares. Tokens can be printed from the Bestiary, from Combat or for all of a session's prepared encounters.
 - **Portable campaigns.** Export a campaign as JSON (optionally with its images) and import it on another server, or copy a campaign as a template without players and progress.
 - **Works offline.** All libraries are bundled with the application. Only importing monsters from the online source, and running updates, needs Internet access.
 
@@ -53,7 +54,7 @@ The [user guide](docs/user-guide.md) describes every screen and workflow in deta
 
 Tick **Also import the adventure's monsters into the Bestiary** to add every creature the included chapters name, with tokens, as if you had imported each one with **Import monsters**. Tokens count towards your screenshot storage; Curse of Strahd's 181 monsters take about 5 MiB.
 
-The result is an ordinary campaign that no longer depends on 5etools, so you can rename, split or rewrite anything. Maps and images are not imported. Only the local copy is used; servers installed with `--without-5etools` cannot use this feature.
+The result is an ordinary campaign that no longer depends on 5etools, so you can rename, split or rewrite anything. Artwork other than maps is not imported. Spells, items and conditions the adventure mentions link to the **Rules lookup**. Only the local copy is used; servers installed with `--without-5etools` cannot use this feature.
 
 ### Importing monsters
 
@@ -77,10 +78,12 @@ Browser ──HTTP──▶ Nginx (port 80) ──▶ DM Command Table (Node 24,
                                           ├── uploads/          screenshots and monster tokens
                                           ├── backups/          daily consistent backups
                                           └── /opt/5etools-src  local 5etools data, read-only
+                                                                (monster import, rules lookup, adventures and maps)
 ```
 
 - **Accounts.** Everyone signs in with a local username and password. The first account becomes the administrator, using a one-time setup token printed by the installer, and public registration then closes. Administrators create further accounts or reopen registration.
 - **Data.** On an LXC install the database, uploads and backups live in `/var/lib/dm-command-table/`. A systemd timer takes a backup every day; **Administration → Backups** lists them and lets you create, download or delete one.
+- **Logs.** The server writes one JSON line per API request and per error to the system journal (`journalctl -u dm-command-table`). **Administration → Recent errors** shows the errors since the last start.
 - **Updates.** A separate, root-owned update service builds and tests each new release in isolation before switching to it. The web application only asks it to start; it cannot change its own code. A failed update rolls back to the previous release and its data backup.
 
 The [architecture notes](docs/architecture.md) cover the code layout, persistence, permissions and runtime packaging. The [API reference](docs/api.md) lists the HTTP endpoints.
@@ -100,13 +103,14 @@ curl -fsSL https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.1
 bash /root/install-dm-command-table
 ```
 
-This one script does the whole installation. It installs Node 24, pnpm, Nginx and the other prerequisites, downloads the local 5etools bestiary and monster tokens to `/opt/5etools-src` (about 1.7 GiB), builds and tests the application, then sets up the service, Nginx, daily backups and the update service.
+This one script does the whole installation. It installs Node 24, pnpm, Nginx and the other prerequisites, downloads the local 5etools copy (monsters, spells, items, conditions and adventures, with monster tokens and adventure maps) to `/opt/5etools-src` (about 1.7 GiB, plus about 5 GiB of maps), builds and tests the application, then sets up the service, Nginx, daily backups and the update service.
 
 When it finishes, the console shows an **initial install token**. Open `http://<LXC-IP>/`, choose **Register**, and enter the token with your username and password to create the administrator account.
 
 Installer options (see `bash /root/install-dm-command-table --help`):
 
-- `--without-5etools` skips the local 5etools copy. Monster imports then use dnd5e.lamagra.link.
+- `--without-adventure-maps` skips the adventure maps (about 2.5 GB to download). You can add them later from Administration.
+- `--without-5etools` skips the local 5etools copy entirely. Monster imports then use dnd5e.lamagra.link, and the Rules lookup and **From adventure** are not available.
 - `--resume` retries an installation that failed before the application was deployed.
 - `--release v12.X.Y` installs a different stable v12 release.
 
@@ -116,10 +120,10 @@ The installer is for new containers only and refuses to overwrite an existing in
 
 ## Updating
 
-Everything is updated from **Administration → Update Application**:
+Everything is updated from **Administration → Update application**:
 
 - **Update application** installs the latest stable v12 release. The application keeps running while the new version is built and tested, then stops briefly for a backup and the switch. Save open work first.
-- **5etools bestiary and tokens** checks the local 5etools copy against GitHub and pulls new monster data and tokens. No restart is needed; the next search uses the new data.
+- **5etools bestiary, tokens and maps** checks the local 5etools copy against GitHub and pulls new data (monsters, spells, items, conditions and adventures), tokens and adventure maps. No restart is needed; the Bestiary import, Rules lookup and **From adventure** use the new data straight away. **Download adventure maps** adds the maps to a server that was installed without them.
 
 Older LXC installs may need a one-time root step before these buttons work:
 
@@ -144,6 +148,8 @@ The development server runs on <http://localhost:3000> and creates its SQLite da
 | Command                | What it does                                                                          |
 | ---------------------- | ------------------------------------------------------------------------------------- |
 | `pnpm verify`          | Dependency audit, formatting, ESLint, TypeScript, unit/API tests and production build |
+| `pnpm lint`            | ESLint 10                                                                             |
+| `pnpm typecheck`       | TypeScript 7 type check of the application and the scripts                            |
 | `pnpm test`            | Unit and API tests only                                                               |
 | `pnpm test:browser`    | Playwright browser tests on port 3100 with throwaway data                             |
 | `pnpm package:runtime` | Build a self-contained runtime in `dist/runtime`                                      |
@@ -151,7 +157,7 @@ The development server runs on <http://localhost:3000> and creates its SQLite da
 
 Run `pnpm exec playwright install chromium` once before the browser tests, or point them at Debian's Chromium with `DM_COMMAND_TABLE_TEST_CHROMIUM_PATH=/usr/bin/chromium`. Next.js telemetry is disabled.
 
-The source is split into `app/` (pages and HTTP entry points), `features/` (screens and editors), `domain/` (shared types and combat rules), `server/` (repositories, permissions and API handlers), `db/` (SQLite schema) and `deploy/debian-13/` (installer and update service).
+The source is split into `app/` (pages and HTTP entry points), `features/` (screens and editors), `domain/` (shared types and combat rules), `server/` (repositories, permissions and API handlers), `db/` (SQLite schema), `components/` and `lib/` (shared UI), `scripts/` (build, backup and maintenance), `tests/` and `deploy/debian-13/` (installer and update service).
 
 ## Documentation
 

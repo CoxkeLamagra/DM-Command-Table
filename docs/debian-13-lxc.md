@@ -53,7 +53,7 @@ The numbered sections below are the **manual alternative** and troubleshooting r
 
 ## 1. Prepare the container and root shell
 
-Create a Debian 13 container using your LXC host's supported template and give it a LAN address, working DNS and a default gateway. Use at least 2 CPU cores, 4 GiB RAM and 16 GiB disk for building/testing locally (the local 5etools copy uses about 1.7 GiB), plus space for campaign data, images, releases and backups. A runtime-only container can use fewer resources. Standard unprivileged LXC is sufficient; Docker, nesting and a privileged container are not required. The LXC host manages networking and any host firewall.
+Create a Debian 13 container using your LXC host's supported template and give it a LAN address, working DNS and a default gateway. Use at least 2 CPU cores, 4 GiB RAM and 16 GiB disk for building/testing locally (the local 5etools copy uses about 1.7 GiB, plus about 5 GiB for the adventure maps), plus space for campaign data, images, releases and backups. A runtime-only container can use fewer resources. Standard unprivileged LXC is sufficient; Docker, nesting and a privileged container are not required. The LXC host manages networking and any host firewall.
 
 Open the container console as root. If logged in as another account, run `su -`; these commands do not assume `sudo` is installed. Run all sections in the same Bash shell unless instructed otherwise. Stop and fix any failing command before continuing; these commands are for a new, dedicated container and must not overwrite an existing installation.
 
@@ -466,7 +466,7 @@ Source/unit/browser/package checks and deployment simulations do not establish s
 git clone --depth 1 https://github.com/5etools-mirror-3/5etools-src.git /opt/5etools-src
 ```
 
-The service reads `/opt/5etools-src/data/bestiary/*.json` (read-only; the files must be readable by the `dmct` account, which a normal root clone is). Set `DM_COMMAND_TABLE_5ETOOLS_PATH` in `/etc/dm-command-table.env` to use another folder. Run `git -C /opt/5etools-src pull` to update it; the import picks up the new data on its next search without a restart. Monster tokens are read from `/opt/5etools-src/img/` when that folder exists (the token images live in a separate 5etools image repository); otherwise they are downloaded from dnd5e.lamagra.link.
+The service reads, read-only, the monsters in `/opt/5etools-src/data/bestiary/`, the adventures for **From adventure** (`data/adventures.json` and `data/adventure/`) and the spells, items and conditions for the **Rules lookup** (`data/spells/`, `items.json`, `items-base.json`, `magicvariants.json` and `conditionsdiseases.json`). The files must be readable by the `dmct` account, which a normal root clone is. Set `DM_COMMAND_TABLE_5ETOOLS_PATH` in `/etc/dm-command-table.env` to use another folder. Run `git -C /opt/5etools-src pull` to update it; the import, the Rules lookup and **From adventure** pick up the new data without a restart. Monster tokens are read from `/opt/5etools-src/img/` when that folder exists (the token images live in a separate 5etools image repository); otherwise they are downloaded from dnd5e.lamagra.link.
 
 The window's **Import source** switch offers **Local 5etools copy** (default) and **dnd5e.lamagra.link**. When the local copy is missing, or a search has no local match, the search falls back to `https://dnd5e.lamagra.link` from the browser. Imported monsters are saved as local campaign records.
 
@@ -484,7 +484,7 @@ If `/opt/5etools-src/img` already holds plain token files, move it aside first (
 
 ### Updating the 5etools copy from Administration
 
-**Administration → Update Application → 5etools bestiary and tokens** checks both checkouts against GitHub and pulls new data without a restart. **Check for updates** asks the remote for its latest commit (`git ls-remote`) and downloads nothing. **Update bestiary and tokens** is enabled when a check found something new; it fetches the upstream branch and moves each checkout to it. Each checkout shows its folder, installed commit and date, the 5etools version for the data, and the result. The application keeps running and uses the new data from the next search.
+**Administration → Update application → 5etools bestiary, tokens and maps** checks both checkouts against GitHub and pulls new data without a restart. **Check for updates** asks the remote for its latest commit (`git ls-remote`) and downloads nothing. **Update bestiary and tokens** is enabled when a check found something new; it fetches the upstream branch and moves each checkout to it. Each checkout shows its folder, installed commit and date, the 5etools version for the data, and the result. The application keeps running and uses the new data straight away, in the Bestiary import, the Rules lookup and **From adventure**.
 
 The work runs in the root update broker, so the application account still cannot write to the 5etools folders and the browser only chooses between the two fixed actions. The broker reads `DM_COMMAND_TABLE_5ETOOLS_PATH` from `/etc/dm-command-table.env` and runs Git as the owner of each checkout with hooks disabled. It:
 
@@ -500,4 +500,4 @@ The job log is kept in `/var/lib/dm-command-table-updater/catalogue.json` and sh
 
 ## Existing installations upgrading to v12
 
-v11 root helpers select only v11 tags. Follow [Upgrading to v12](upgrading-to-v12.md) to install the v12 helpers once, then use Administration → Update Application. The v12 installer is for fresh containers and must not overwrite existing application storage. v12.3 preserves supported v11/v12 data and current workflows while automatically applying schema migrations up to 4 on first start after the update. Retain the pre-update database backup with the old runtime for rollback; older runtimes cannot use the migrated database. The new helper selects stable v12 tags and excludes v13/prereleases by default.
+v11 root helpers select only v11 tags. Follow [Upgrading to v12](upgrading-to-v12.md) to install the v12 helpers once, then use Administration → Update application. The v12 installer is for fresh containers and must not overwrite existing application storage. The current release preserves supported v11/v12 data and current workflows while automatically applying schema migrations up to 6 on first start after the update. Retain the pre-update database backup with the old runtime for rollback; older runtimes cannot use the migrated database. The new helper selects stable v12 tags and excludes v13/prereleases by default.

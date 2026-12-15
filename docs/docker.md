@@ -72,7 +72,7 @@ docker compose -p dmct-offline -f compose.yaml -f compose.local.yaml exec -T dm-
 docker compose -p dmct-offline -f compose.yaml -f compose.local.yaml exec -T dm-command-table node scripts/maintenance.mjs
 ```
 
-Schedule backups on the host and keep an additional offline copy. Copy the completed backup directory printed by the command to separate private storage. Backups in the application volume alone are not disaster recovery. See [operations](operations.md) for retention and quarantine.
+Administrators can also list, create, download and delete backups in **Administration → Backups**; they are written to `/data/backups` in the volume. Schedule backups on the host and keep an additional offline copy. Copy the completed backup directory printed by the command to separate private storage. Backups in the application volume alone are not disaster recovery. See [operations](operations.md) for retention and quarantine.
 
 ## Restore to separate data
 
@@ -122,6 +122,8 @@ services:
 ```
 
 Set `DM_COMMAND_TABLE_5ETOOLS_PATH` to mount it elsewhere. `git pull` on the host updates the data without a restart. Token images are read from its `img/` folder when present, otherwise from dnd5e.lamagra.link.
+
+The same copy serves the **Rules lookup** (spells, items and conditions) and **From adventure**, which have no online fallback: without a mounted copy they report that nothing is available. Adventure maps are read from `img/adventure/`. To include tokens and maps, add a sparse checkout of the 5etools image repository as `img/` before mounting, as described in the [LXC guide](debian-13-lxc.md#monster-imports-from-a-local-5etools-copy). The Administration 5etools panel only works with the Debian update service; in Docker, update the folder on the host.
 
 ## v12 upgrades
 
