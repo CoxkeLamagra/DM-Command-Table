@@ -15,12 +15,12 @@ set -euo pipefail
 apt-get update
 apt-get install -y ca-certificates curl
 curl --fail --show-error --silent --location \
-  https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.18.2/deploy/debian-13/install-dm-command-table \
+  https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.18.3/deploy/debian-13/install-dm-command-table \
   --output /root/install-dm-command-table
 bash /root/install-dm-command-table
 ```
 
-The [standalone installer](../deploy/debian-13/install-dm-command-table) defaults to the pinned v12.18.2 release. It installs signed Debian prerequisites and Chromium, signed NodeSource Node 24, pnpm 11.25.0, separate `dmct`/`dmct-build` accounts, fresh local storage, frozen application dependencies, the local 5etools bestiary and monster tokens for **Import monsters** and the adventure maps for **From adventure** (see [Monster imports from a local 5etools copy](#monster-imports-from-a-local-5etools-copy); about 1.7 GiB plus 5 GiB of maps, skip the maps with `--without-adventure-maps` or everything with `--without-5etools`), the verified standalone runtime, Nginx, the daily backup timer and the automatic GUI updater. It runs audit/format/lint/type/unit/build/browser checks before deployment, then checks direct/proxy health, protected endpoint behavior and the updater socket **as the runtime account**, validates storage and takes an initial backup. No separate updater installation or manual build is needed. Keep the console open while these checks run; installation time depends on network/CPU resources.
+The [standalone installer](../deploy/debian-13/install-dm-command-table) defaults to the pinned v12.18.3 release. It installs signed Debian prerequisites and Chromium, signed NodeSource Node 24, pnpm 11.25.0, separate `dmct`/`dmct-build` accounts, fresh local storage, frozen application dependencies, the local 5etools bestiary and monster tokens for **Import monsters** and the adventure maps for **From adventure** (see [Monster imports from a local 5etools copy](#monster-imports-from-a-local-5etools-copy); about 1.7 GiB plus 5 GiB of maps, skip the maps with `--without-adventure-maps` or everything with `--without-5etools`), the verified standalone runtime, Nginx, the daily backup timer and the automatic GUI updater. It runs audit/format/lint/type/unit/build/browser checks before deployment, then checks direct/proxy health, protected endpoint behavior and the updater socket **as the runtime account**, validates storage and takes an initial backup. No separate updater installation or manual build is needed. Keep the console open while these checks run; installation time depends on network/CPU resources.
 
 On success the console displays the installed version, LXC addresses and **Initial install token**. Open `http://<LXC-IP>/` in a LAN browser, choose **Register**, and enter that token in **Initial setup token** along with your username, display name and password. The first account becomes administrator and public registration closes automatically. The token is printed deliberately for the person installing the application; keep the console output private. It is also retained in root-only mode `0600` in `/etc/dm-command-table.env`. After registration the token cannot create another account. You can optionally clear it and restart:
 
@@ -40,7 +40,7 @@ For the reported failure at **Install locked application dependencies**, run as 
 ```bash
 set -euo pipefail
 curl --fail --show-error --silent --location \
-  https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.18.2/deploy/debian-13/install-dm-command-table \
+  https://raw.githubusercontent.com/CoxkeLamagra/DM-Command-Table/v12.18.3/deploy/debian-13/install-dm-command-table \
   --output /root/install-dm-command-table
 bash /root/install-dm-command-table --resume
 ```
@@ -53,7 +53,7 @@ The numbered sections below are the **manual alternative** and troubleshooting r
 
 ## 1. Prepare the container and root shell
 
-Create a Debian 13 container using your LXC host's supported template and give it a LAN address, working DNS and a default gateway. Use at least 2 CPU cores, 4 GiB RAM and 16 GiB disk for building/testing locally (the local 5etools copy uses about 1.7 GiB), plus space for campaign data, images, releases and backups. A runtime-only container can use fewer resources. Standard unprivileged LXC is sufficient; Docker, nesting and a privileged container are not required. The LXC host manages networking and any host firewall.
+Create a Debian 13 container using your LXC host's supported template and give it a LAN address, working DNS and a default gateway. Use at least 2 CPU cores, 4 GiB RAM and 16 GiB disk for building/testing locally (the local 5etools copy uses about 1.7 GiB, plus about 5 GiB for the adventure maps), plus space for campaign data, images, releases and backups. A runtime-only container can use fewer resources. Standard unprivileged LXC is sufficient; Docker, nesting and a privileged container are not required. The LXC host manages networking and any host firewall.
 
 Open the container console as root. If logged in as another account, run `su -`; these commands do not assume `sudo` is installed. Run all sections in the same Bash shell unless instructed otherwise. Stop and fix any failing command before continuing; these commands are for a new, dedicated container and must not overwrite an existing installation.
 
@@ -147,7 +147,7 @@ From the build directory, clone the source and select the release explicitly. A 
 cd /var/cache/dm-command-table-build
 runuser -u dmct-build -- git clone https://github.com/CoxkeLamagra/DM-Command-Table.git source
 cd /var/cache/dm-command-table-build/source
-runuser -u dmct-build -- git checkout --detach v12.18.2
+runuser -u dmct-build -- git checkout --detach v12.18.3
 runuser -u dmct-build -- git rev-parse HEAD
 runuser -u dmct-build -- /usr/bin/pnpm install --frozen-lockfile
 runuser -u dmct-build -- /usr/bin/pnpm verify
@@ -250,7 +250,7 @@ systemctl is-active nginx.service dm-command-table.service
 systemctl list-timers dm-command-table-backup.timer --no-pager
 ```
 
-Both health requests must return `status: ready` and version `12.18.2`; unauthenticated campaign access must return 401. Startup retries allow time for Node to listen. The SQLite schema is created automatically by the first API request. Nginx serves port 80; Node's port 3000 remains loopback-only. Allow the selected HTTP/HTTPS port in the LXC host's firewall for the intended LAN clients; do not open port 3000 externally.
+Both health requests must return `status: ready` and version `12.18.3`; unauthenticated campaign access must return 401. Startup retries allow time for Node to listen. The SQLite schema is created automatically by the first API request. Nginx serves port 80; Node's port 3000 remains loopback-only. Allow the selected HTTP/HTTPS port in the LXC host's firewall for the intended LAN clients; do not open port 3000 externally.
 
 Use `ip -brief address` to find the LAN address, then open `http://<container-LAN-IP>/` from your computer. Register the first administrator with the private bootstrap token. Keep self-registration disabled unless you intentionally enable it through Administration. Create a campaign/session, upload a screenshot, save and reload to verify the browser-facing installation.
 
@@ -329,24 +329,24 @@ Configure LAN DNS (or each client's hosts file) for this hostname, trust the cer
 
 To avoid retaining build tools/checkouts on the runtime LXC, provision Debian prerequisites and system-wide Node as above, then build on a trusted compatible Linux machine of the same architecture. That machine needs the same Node/pnpm/native build tools and browser prerequisites from sections 2–5. Do not use a Windows/macOS package or native dependencies from an incompatible Linux platform.
 
-On the build machine, use the section 5 commands to check out `v12.18.2`, install frozen dependencies, verify, run browser tests and produce `dist/runtime`. Copy the complete runtime, deployment templates and independent verifier to local media or through your trusted LAN. An example bundle, created from the source checkout, is:
+On the build machine, use the section 5 commands to check out `v12.18.3`, install frozen dependencies, verify, run browser tests and produce `dist/runtime`. Copy the complete runtime, deployment templates and independent verifier to local media or through your trusted LAN. An example bundle, created from the source checkout, is:
 
 ```bash
 mkdir -p dist/lxc-bundle
 cp -a dist/runtime dist/lxc-bundle/runtime
 cp -a deploy/debian-13 dist/lxc-bundle/deploy
 cp scripts/runtime-integrity.mjs dist/lxc-bundle/runtime-integrity.mjs
-tar -C dist/lxc-bundle -czf dist/dm-command-table-v12.18.2-lxc.tar.gz .
-(cd dist; sha256sum dm-command-table-v12.18.2-lxc.tar.gz > dm-command-table-v12.18.2-lxc.tar.gz.sha256)
+tar -C dist/lxc-bundle -czf dist/dm-command-table-v12.18.3-lxc.tar.gz .
+(cd dist; sha256sum dm-command-table-v12.18.3-lxc.tar.gz > dm-command-table-v12.18.3-lxc.tar.gz.sha256)
 ```
 
 Transfer both files from the approved build. Verify the checksum from that trusted transfer before extracting into a new staging directory. Checksums alone do not establish who produced the bundle. On the runtime host:
 
 ```bash
 cd /path/to/transferred-files
-sha256sum --check dm-command-table-v12.18.2-lxc.tar.gz.sha256
+sha256sum --check dm-command-table-v12.18.3-lxc.tar.gz.sha256
 install -d -o root -g root -m 0700 /root/dmct-install
-tar -xzf dm-command-table-v12.18.2-lxc.tar.gz -C /root/dmct-install
+tar -xzf dm-command-table-v12.18.3-lxc.tar.gz -C /root/dmct-install
 cd /root/dmct-install
 ```
 
@@ -365,7 +365,7 @@ The complete installer already activates GUI updates. For manual setup or root-o
 ```bash
 cd /var/cache/dm-command-table-build/source
 runuser -u dmct-build -- git fetch --tags origin
-runuser -u dmct-build -- git checkout --detach v12.18.2
+runuser -u dmct-build -- git checkout --detach v12.18.3
 bash deploy/debian-13/install-gui-updater
 ```
 
@@ -466,7 +466,7 @@ Source/unit/browser/package checks and deployment simulations do not establish s
 git clone --depth 1 https://github.com/5etools-mirror-3/5etools-src.git /opt/5etools-src
 ```
 
-The service reads `/opt/5etools-src/data/bestiary/*.json` (read-only; the files must be readable by the `dmct` account, which a normal root clone is). Set `DM_COMMAND_TABLE_5ETOOLS_PATH` in `/etc/dm-command-table.env` to use another folder. Run `git -C /opt/5etools-src pull` to update it; the import picks up the new data on its next search without a restart. Monster tokens are read from `/opt/5etools-src/img/` when that folder exists (the token images live in a separate 5etools image repository); otherwise they are downloaded from dnd5e.lamagra.link.
+The service reads, read-only, the monsters in `/opt/5etools-src/data/bestiary/`, the adventures for **From adventure** (`data/adventures.json` and `data/adventure/`) and the spells, items and conditions for the **Rules lookup** (`data/spells/`, `items.json`, `items-base.json`, `magicvariants.json` and `conditionsdiseases.json`). The files must be readable by the `dmct` account, which a normal root clone is. Set `DM_COMMAND_TABLE_5ETOOLS_PATH` in `/etc/dm-command-table.env` to use another folder. Run `git -C /opt/5etools-src pull` to update it; the import, the Rules lookup and **From adventure** pick up the new data without a restart. Monster tokens are read from `/opt/5etools-src/img/` when that folder exists (the token images live in a separate 5etools image repository); otherwise they are downloaded from dnd5e.lamagra.link.
 
 The window's **Import source** switch offers **Local 5etools copy** (default) and **dnd5e.lamagra.link**. When the local copy is missing, or a search has no local match, the search falls back to `https://dnd5e.lamagra.link` from the browser. Imported monsters are saved as local campaign records.
 
@@ -484,7 +484,7 @@ If `/opt/5etools-src/img` already holds plain token files, move it aside first (
 
 ### Updating the 5etools copy from Administration
 
-**Administration → Update Application → 5etools bestiary and tokens** checks both checkouts against GitHub and pulls new data without a restart. **Check for updates** asks the remote for its latest commit (`git ls-remote`) and downloads nothing. **Update bestiary and tokens** is enabled when a check found something new; it fetches the upstream branch and moves each checkout to it. Each checkout shows its folder, installed commit and date, the 5etools version for the data, and the result. The application keeps running and uses the new data from the next search.
+**Administration → Update application → 5etools bestiary, tokens and maps** checks both checkouts against GitHub and pulls new data without a restart. **Check for updates** asks the remote for its latest commit (`git ls-remote`) and downloads nothing. **Update bestiary and tokens** is enabled when a check found something new; it fetches the upstream branch and moves each checkout to it. Each checkout shows its folder, installed commit and date, the 5etools version for the data, and the result. The application keeps running and uses the new data straight away, in the Bestiary import, the Rules lookup and **From adventure**.
 
 The work runs in the root update broker, so the application account still cannot write to the 5etools folders and the browser only chooses between the two fixed actions. The broker reads `DM_COMMAND_TABLE_5ETOOLS_PATH` from `/etc/dm-command-table.env` and runs Git as the owner of each checkout with hooks disabled. It:
 
@@ -500,4 +500,4 @@ The job log is kept in `/var/lib/dm-command-table-updater/catalogue.json` and sh
 
 ## Existing installations upgrading to v12
 
-v11 root helpers select only v11 tags. Follow [Upgrading to v12](upgrading-to-v12.md) to install the v12 helpers once, then use Administration → Update Application. The v12 installer is for fresh containers and must not overwrite existing application storage. v12.3 preserves supported v11/v12 data and current workflows while automatically applying schema migrations up to 4 on first start after the update. Retain the pre-update database backup with the old runtime for rollback; older runtimes cannot use the migrated database. The new helper selects stable v12 tags and excludes v13/prereleases by default.
+v11 root helpers select only v11 tags. Follow [Upgrading to v12](upgrading-to-v12.md) to install the v12 helpers once, then use Administration → Update application. The v12 installer is for fresh containers and must not overwrite existing application storage. The current release preserves supported v11/v12 data and current workflows while automatically applying schema migrations up to 6 on first start after the update. Retain the pre-update database backup with the old runtime for rollback; older runtimes cannot use the migrated database. The new helper selects stable v12 tags and excludes v13/prereleases by default.

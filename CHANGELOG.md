@@ -2,6 +2,11 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.18.3 — 2026-12-15
+
+- **Documentation brought up to date**: the README, user guide and the operations, Debian LXC and Docker guides now match the application. The README no longer says that From adventure leaves out maps, lists all six Administration tabs, describes map and token printing, the adventure maps the installer downloads (`--without-adventure-maps`) and the server logs, and uses the current name of the **5etools bestiary, tokens and maps** panel. The user guide has its own section for printing maps and tokens. The operations guide lists `DM_COMMAND_TABLE_5ETOOLS_PATH` and says that From adventure and the Rules lookup only use the local 5etools copy. The Debian guide now says that schema migrations go up to 6, and `.env.example` shows the optional `DM_COMMAND_TABLE_BACKUP_KEEP`, `DM_COMMAND_TABLE_5ETOOLS_PATH` and `LOG_LEVEL`.
+- **Existing servers need no manual step**: update from the Administration page as usual. No code, API, schema, helper or Nginx change.
+
 ## 12.18.2 — 2026-12-14
 
 - **Security: no more server stalls from huge stat blocks**: a monster or Combat entry whose stat text held a very long **Skills** or **Saving throws** line, or a very long run of digits, made the server spend minutes working out its combat numbers, during which no one could use the application. Combat recalculates those numbers each time it loads, so one such entry could keep stalling the server. They are now worked out in a fraction of a second whatever the text holds; real stat blocks give the same numbers as before.
