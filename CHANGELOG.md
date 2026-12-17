@@ -2,6 +2,12 @@
 
 The supported DM Command Table release history starts at v11.
 
+## 12.19.0 — 2026-12-17
+
+- **Delete several backups at once**: in **Administration › Backups** every backup now has a checkbox, with **Select all** above the list. **Delete selected** removes the chosen backups after you confirm, in one go. If one of them has disappeared meanwhile, nothing is deleted and the list reloads.
+- **Maintenance**: `semver` moves to 6.3.2 and 7.8.6 for a newly published moderate advisory (GHSA-rfgr-cjwv-66j6), which made the update build's dependency audit fail. It is only used by the build and development tools.
+- **Existing servers need no manual step**: update from the Administration page as usual. New `DELETE /api/admin/backups` with `{ "names": [...] }`; no schema, helper or Nginx change.
+
 ## 12.18.3 — 2026-12-15
 
 - **Documentation brought up to date**: the README, user guide and the operations, Debian LXC and Docker guides now match the application. The README no longer says that From adventure leaves out maps, lists all six Administration tabs, describes map and token printing, the adventure maps the installer downloads (`--without-adventure-maps`) and the server logs, and uses the current name of the **5etools bestiary, tokens and maps** panel. The user guide has its own section for printing maps and tokens. The operations guide lists `DM_COMMAND_TABLE_5ETOOLS_PATH` and says that From adventure and the Rules lookup only use the local 5etools copy. The Debian guide now says that schema migrations go up to 6, and `.env.example` shows the optional `DM_COMMAND_TABLE_BACKUP_KEEP`, `DM_COMMAND_TABLE_5ETOOLS_PATH` and `LOG_LEVEL`.

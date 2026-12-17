@@ -4,10 +4,12 @@ import { Download, Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   backupDownloadUrl,
   createBackup,
   deleteBackup,
+  deleteBackups,
   listBackups,
 } from "../shared/api";
 import type { BackupState, BackupSummary } from "@/domain/backups";
@@ -28,6 +30,8 @@ export function BackupPanel() {
   const [message, setMessage] = useState("");
   const [starting, setStarting] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   // Set when this page started the backup, so only it announces the result.
   const waiting = useRef(false);
 
@@ -95,7 +99,44 @@ export function BackupPanel() {
     }
   }
 
+  async function removeSelected(chosen: BackupSummary[]) {
+    const count = chosen.length;
+    const what = count === 1 ? "1 backup" : `${count} backups`;
+    if (!confirm(`Delete ${what}? This cannot be undone.`)) return;
+    setBulkDeleting(true);
+    try {
+      setState(await deleteBackups(chosen.map((backup) => backup.name)));
+      setSelected(new Set());
+      toast.success(
+        count === 1 ? "Backup deleted" : `${count} backups deleted`,
+      );
+    } catch (error) {
+      // Nothing was deleted; reload in case another tab changed the list.
+      load();
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not delete the backups.",
+      );
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   const busy = starting || Boolean(state?.creating);
+  const backups = state?.backups ?? [];
+  // Only backups still listed count, so a backup removed meanwhile (by the
+  // retention of a new backup, or another tab) is never sent for deletion.
+  const chosen = backups.filter((backup) => selected.has(backup.name));
+  const allSelected = backups.length > 0 && chosen.length === backups.length;
+  function toggle(name: string, checked: boolean) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (checked) next.add(name);
+      else next.delete(name);
+      return next;
+    });
+  }
   return (
     <section
       aria-labelledby="backups-heading"
@@ -142,22 +183,72 @@ export function BackupPanel() {
         <p className="mt-4 text-sm text-stone-400">No backups yet.</p>
       )}
       {state && state.backups.length > 0 && (
+        <div className="mt-4 flex min-h-9 flex-wrap items-center justify-between gap-3 px-3 text-sm">
+          <label className="flex cursor-pointer items-center gap-3 text-stone-300">
+            <Checkbox
+              aria-label="Select all backups"
+              checked={
+                allSelected ? true : chosen.length > 0 ? "indeterminate" : false
+              }
+              disabled={bulkDeleting}
+              onCheckedChange={(checked) =>
+                setSelected(
+                  checked === true
+                    ? new Set(backups.map((backup) => backup.name))
+                    : new Set(),
+                )
+              }
+            />
+            {chosen.length > 0
+              ? `${chosen.length} of ${backups.length} selected`
+              : "Select all"}
+          </label>
+          {chosen.length > 0 && (
+            <Button
+              variant="ghost-destructive"
+              size="sm"
+              disabled={bulkDeleting}
+              onClick={() => removeSelected(chosen)}
+            >
+              <Trash2 />{" "}
+              {bulkDeleting
+                ? "Deleting…"
+                : `Delete selected (${chosen.length})`}
+            </Button>
+          )}
+        </div>
+      )}
+      {state && state.backups.length > 0 && (
         <ul
           aria-label="Backups"
-          className="mt-4 divide-y divide-white/10 overflow-hidden rounded border border-white/10"
+          className="mt-2 divide-y divide-white/10 overflow-hidden rounded border border-white/10"
         >
           {state.backups.map((backup) => (
             <li
               key={backup.name}
               className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm"
             >
-              <div>
-                <p className="font-medium text-stone-100">{created(backup)}</p>
-                <p className="text-xs text-stone-400">
-                  {size(backup.sizeBytes)} · {backup.screenshotCount}{" "}
-                  {backup.screenshotCount === 1 ? "screenshot" : "screenshots"}
-                </p>
-              </div>
+              <label className="flex min-w-0 cursor-pointer items-center gap-3">
+                <Checkbox
+                  aria-label={`Select backup from ${created(backup)}`}
+                  checked={selected.has(backup.name)}
+                  disabled={bulkDeleting}
+                  onCheckedChange={(checked) =>
+                    toggle(backup.name, checked === true)
+                  }
+                />
+                <span>
+                  <span className="block font-medium text-stone-100">
+                    {created(backup)}
+                  </span>
+                  <span className="block text-xs text-stone-400">
+                    {size(backup.sizeBytes)} · {backup.screenshotCount}{" "}
+                    {backup.screenshotCount === 1
+                      ? "screenshot"
+                      : "screenshots"}
+                  </span>
+                </span>
+              </label>
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" asChild>
                   <a href={backupDownloadUrl(backup.name)} download>
@@ -167,7 +258,7 @@ export function BackupPanel() {
                 <Button
                   variant="ghost-destructive"
                   size="sm"
-                  disabled={deleting === backup.name}
+                  disabled={deleting === backup.name || bulkDeleting}
                   aria-label={`Delete backup from ${created(backup)}`}
                   onClick={() => remove(backup)}
                 >

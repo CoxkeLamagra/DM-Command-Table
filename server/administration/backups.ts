@@ -203,9 +203,19 @@ export function createBackup(): Promise<string> {
 }
 
 export function deleteBackup(name: string): void {
-  const folder = backupFolder(name);
-  rmSync(folder, { recursive: true, force: true });
-  sizeCache.delete(folder);
+  deleteBackups([name]);
+}
+
+/**
+ * Deletes several backups. Every name is checked first, so an unknown name
+ * deletes nothing.
+ */
+export function deleteBackups(names: readonly string[]): void {
+  const folders = [...new Set(names)].map(backupFolder);
+  for (const folder of folders) {
+    rmSync(folder, { recursive: true, force: true });
+    sizeCache.delete(folder);
+  }
 }
 
 export function downloadBackup(name: string): Response {

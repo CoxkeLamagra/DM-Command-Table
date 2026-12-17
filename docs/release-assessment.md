@@ -1,3 +1,9 @@
+# v12.19.0 Bulk delete backups — 2026-12-17
+
+**Administration › Backups** gets a checkbox per backup, a select-all checkbox (indeterminate when some are chosen) and **Delete selected (n)**, which asks for confirmation. The page sends one `DELETE /api/admin/backups` with the chosen names rather than one request per backup, so a large selection cannot run into the 60-per-hour delete budget halfway. The route accepts only `{ names }` (strict, 1 to 200 strings, 64 KiB body), checks origin and administrator rights like the single delete, and `deleteBackups` resolves every name through `backupFolder` (name pattern, real directory, regular manifest) before removing any, so an unknown name or a link deletes nothing. Each deleted backup gets its own `backup-deleted` audit event. The page only sends names still in the current list. Unit test for bulk deletion and all-or-nothing validation, and the Administration browser test now covers selecting, select-all and bulk deletion, plus 400/403/404 on the new route. No schema, helper or Nginx change.
+
+---
+
 # v12.18.3 Documentation update — 2026-12-15
 
 Documentation only. Every document was checked against the code at v12.18.2: UI labels quoted in the guides were found in the source, the environment table was compared with the variables the server reads, and the installer's options and download sizes with `deploy/debian-13/install-dm-command-table`. Stale statements were corrected and missing features (printing, Recent errors, Backups, adventure maps, rules lookup data) were added; see the changelog. No code, schema, API, helper or Nginx change. CI (checks, browser tests and Docker) passed on the pull request.
