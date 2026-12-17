@@ -5,6 +5,7 @@ The supported DM Command Table release history starts at v11.
 ## 12.19.0 — 2026-12-17
 
 - **Delete several backups at once**: in **Administration › Backups** every backup now has a checkbox, with **Select all** above the list. **Delete selected** removes the chosen backups after you confirm, in one go. If one of them has disappeared meanwhile, nothing is deleted and the list reloads.
+- **Maintenance**: `semver` moves to 6.3.2 and 7.8.6 for a newly published moderate advisory (GHSA-rfgr-cjwv-66j6), which made the update build's dependency audit fail. It is only used by the build and development tools.
 - **Existing servers need no manual step**: update from the Administration page as usual. New `DELETE /api/admin/backups` with `{ "names": [...] }`; no schema, helper or Nginx change.
 
 ## 12.18.3 — 2026-12-15
