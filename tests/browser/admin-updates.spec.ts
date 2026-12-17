@@ -95,6 +95,28 @@ test("update endpoints require administrator access and reject unapproved comman
       404,
     );
   }
+  expect(
+    (
+      await request.delete("/api/admin/backups", {
+        data: { names: ["..%2Fuploads", "restored-copy"] },
+      })
+    ).status(),
+  ).toBe(404);
+  expect(
+    (
+      await request.delete("/api/admin/backups", {
+        data: { names: [], path: "/etc" },
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await request.delete("/api/admin/backups", {
+        headers: { origin: "https://attacker.invalid" },
+        data: { names: ["restored-copy"] },
+      })
+    ).status(),
+  ).toBe(403);
 });
 
 test("5etools update endpoints require administrator access and accept only fixed actions", async ({
@@ -322,6 +344,36 @@ test("administrator sections preserve drafts, support keyboard/mobile navigation
   expect(await download.failure()).toBeNull();
 
   await list.getByRole("button", { name: /Delete backup from/ }).click();
+  await expect(backups.getByText("No backups yet.")).toBeVisible();
+
+  // Bulk delete: select backups with their checkboxes or all at once.
+  for (const count of [1, 2, 3]) {
+    await backups.getByRole("button", { name: "Create backup" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(count, {
+      timeout: 30_000,
+    });
+  }
+  await expect(
+    backups.getByRole("button", { name: /Delete selected/ }),
+  ).toHaveCount(0);
+  await list
+    .getByRole("checkbox", { name: /Select backup from/ })
+    .first()
+    .check();
+  await expect(backups.getByText("1 of 3 selected")).toBeVisible();
+  await backups.getByRole("checkbox", { name: "Select all backups" }).click();
+  await expect(backups.getByText("3 of 3 selected")).toBeVisible();
+  await backups.getByRole("checkbox", { name: "Select all backups" }).click();
+  await expect(backups.getByText("Select all")).toBeVisible();
+  for (const box of await list
+    .getByRole("checkbox", { name: /Select backup from/ })
+    .all()
+    .then((boxes) => boxes.slice(0, 2)))
+    await box.check();
+  await backups.getByRole("button", { name: "Delete selected (2)" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await backups.getByRole("checkbox", { name: "Select all backups" }).click();
+  await backups.getByRole("button", { name: "Delete selected (1)" }).click();
   await expect(backups.getByText("No backups yet.")).toBeVisible();
 });
 

@@ -30,14 +30,14 @@ Print monster tokens on A4 paper: open a monster in the **Bestiary**, set **Toke
 
 Administration opens **Update application** and provides six tabs. The selected tab is highlighted in gold. On a phone the tab bar scrolls sideways; wider screens show all six tabs in one row. The tabs support keyboard navigation. Switching sections retains unsaved settings/account fields and update progress while Administration remains open.
 
-| Section                | Controls                                                                                                     |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Update application     | Start an application update, follow progress and read retained logs; check and update the local 5etools copy |
-| Server settings        | Cookie/session settings, screenshot quotas, retention and database storage metrics                           |
-| Account administration | Registration, account creation, usernames/display names, administrator roles, password resets and deletion   |
-| Screenshot library     | Browse, upload and delete local screenshots                                                                  |
-| Recent errors          | Server errors since the last start, with request id and stack; Clear empties the list                        |
-| Backups                | List the server's verified backups, create one now, download one as `.tar.gz` and delete old ones            |
+| Section                | Controls                                                                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Update application     | Start an application update, follow progress and read retained logs; check and update the local 5etools copy                                 |
+| Server settings        | Cookie/session settings, screenshot quotas, retention and database storage metrics                                                           |
+| Account administration | Registration, account creation, usernames/display names, administrator roles, password resets and deletion                                   |
+| Screenshot library     | Browse, upload and delete local screenshots                                                                                                  |
+| Recent errors          | Server errors since the last start, with request id and stack; Clear empties the list                                                        |
+| Backups                | List the server's verified backups, create one now, download one as `.tar.gz` and delete old ones, one at a time or several selected at once |
 
 ### Local user administration
 

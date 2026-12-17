@@ -3,7 +3,11 @@ import { z } from "zod";
 import { requireAdministrator } from "@/server/identity/accounts";
 import { apiJson, jsonBody } from "@/server/http/http";
 import { withApiUser } from "@/server/http/api-handler";
-import { createBackup, listBackups } from "@/server/administration/backups";
+import {
+  createBackup,
+  deleteBackups,
+  listBackups,
+} from "@/server/administration/backups";
 import { recordAuditEvent } from "@/server/support/audit";
 import { logger } from "@/server/support/logger";
 
@@ -32,4 +36,36 @@ export const POST = withApiUser(
     return apiJson(listBackups(), 202);
   },
   { admin: true, rateLimit: "backupCreate" },
+);
+
+/** Most backups one request can delete. */
+const MAX_BULK_DELETE = 200;
+
+// Deletes the selected backups in one request; one audit event per backup.
+export const DELETE = withApiUser(
+  async ({ request, database, user }) => {
+    const { names } = parseInput(
+      z
+        .object({
+          names: z
+            .array(z.string().min(1).max(200))
+            .min(1)
+            .max(MAX_BULK_DELETE),
+        })
+        .strict(),
+      await jsonBody(request, 64 * 1024),
+    );
+    requireAdministrator(database, user.userId);
+    const unique = [...new Set(names)];
+    deleteBackups(unique);
+    for (const name of unique)
+      recordAuditEvent(database, {
+        actorUserId: user.userId,
+        resourceType: "backup",
+        resourceId: name,
+        action: "backup-deleted",
+      });
+    return apiJson(listBackups());
+  },
+  { admin: true, rateLimit: "backupDelete" },
 );

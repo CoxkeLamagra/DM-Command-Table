@@ -19,6 +19,7 @@ import { tarHeader } from "../server/administration/backup-archive.ts";
 import {
   createBackup,
   deleteBackup,
+  deleteBackups,
   downloadBackup,
   listBackups,
 } from "../server/administration/backups.ts";
@@ -155,6 +156,28 @@ test("Administration creates, lists, downloads and deletes verified backups", as
   assert.equal(existsSync(path.join(paths.backups, first)), false);
   assert.deepEqual(listBackups().backups, []);
   assert.ok(existsSync(path.join(paths.backups, "restored-by-hand")));
+});
+
+test("several backups are deleted together, and an unknown name deletes none", async () => {
+  using paths = storage();
+  const names: string[] = [];
+  for (let index = 0; index < 3; index += 1) names.push(await createBackup());
+  assert.equal(listBackups().backups.length, 3);
+
+  assert.throws(
+    () => deleteBackups([names[0], "restored-by-hand"]),
+    /not found/,
+  );
+  assert.throws(() => deleteBackups([names[1], "../uploads"]), /not found/);
+  assert.equal(listBackups().backups.length, 3, "nothing was deleted");
+
+  deleteBackups([names[0], names[2], names[0]]);
+  assert.deepEqual(
+    listBackups().backups.map((backup) => backup.name),
+    [names[1]],
+  );
+  assert.equal(existsSync(path.join(paths.backups, names[0])), false);
+  assert.equal(existsSync(path.join(paths.backups, names[2])), false);
 });
 
 test("a failed backup reports the reason", async () => {
